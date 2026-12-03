@@ -213,7 +213,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
   },
   prosedur: [
     {
-      noProses: "5.1",
+      noProses: "1",
       judulTahapan: "PEMBERIAN PENANDA DI INSTALASI REHABILITASI MEDIK",
       langkah: [
         "Terapis/Petugas Administrasi Rehab Medik memeriksa program terapi yang diresepkan oleh Dokter Sp.KFR.",
@@ -224,7 +224,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
       pelaksana: "Petugas Administrasi / Terapis Rehab Medik",
     },
     {
-      noProses: "5.2",
+      noProses: "2",
       judulTahapan: "SKRINING AWAL DI LOKET PENDAFTARAN RAWAT JALAN / APM",
       langkah: [
         "Pasien datang ke Loket Pendaftaran / APM untuk mengambil antrean periksa ke Poliklinik Spesialis.",
@@ -235,7 +235,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
       pelaksana: "Petugas Loket Pendaftaran / Operator APM",
     },
     {
-      noProses: "5.3",
+      noProses: "3",
       judulTahapan: "VALIDASI KELAYAKAN KUNJUNGAN KONTROL",
       langkah: [
         "Jika Rangkaian Terapi Belum Tuntas (< 6 Sesi): Petugas menolak pendaftaran kunjungan poli spesialis untuk hari tersebut secara persuasif. Petugas mengarahkan pasien untuk menyelesaikan sisa sesi terapi terlebih dahulu.",
@@ -246,7 +246,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
       pelaksana: "Petugas Loket Pendaftaran",
     },
     {
-      noProses: "5.4",
+      noProses: "4",
       judulTahapan: "PENJADWALAN ULANG (RESCHEDULE) SURAT RENCANA KONTROL",
       langkah: [
         "Apabila tanggal rencana kontrol dokter yang tertera pada sistem bertepatan saat sesi terapi belum selesai, petugas loket membuka menu Surat Rencana Kontrol pada SIMRS NUHA.",
@@ -257,7 +257,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
       pelaksana: "Petugas Loket Pendaftaran",
     },
     {
-      noProses: "5.5",
+      noProses: "5",
       judulTahapan: "VERIFIKASI & DOKUMENTASI KLINIS OLEH DPJP",
       langkah: [
         "Dokter Spesialis di Poliklinik memeriksa kesesuaian riwayat terapi pasien pada resume medik elektronik SIMRS NUHA V3.",
@@ -267,7 +267,7 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
       pelaksana: "DPJP / Perawat Poliklinik",
     },
     {
-      noProses: "5.6",
+      noProses: "6",
       judulTahapan: "PRE-CLAIM SCREENING OLEH TIM CASEMIX & KODER",
       langkah: [
         "Petugas Rekam Medis dan Coder memeriksa keterkaitan berkas klaim rawat jalan sebelum penggabungan berkas tagihan.",
@@ -338,131 +338,6 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
         versi: "Versi 1.0",
         deskripsi:
           "Dokumen baru yang disusun bersama oleh Unit Manajemen Risiko, Instalasi Rehabilitasi Medik, dan Unit Pengelolaan JKN berdasarkan hasil evaluasi pencegahan TLB rapat koordinasi 18 September 2026.",
-      },
-    ],
-  },
-  alurFlowchart: [
-    { id: "1", tipe: "start", label: "Pasien Datang" },
-    { id: "2", tipe: "process", label: "Unit Rehab Medik" },
-    {
-      id: "3",
-      tipe: "process",
-      label: "Pasien Datang ke Loket Pendaftaran / APM",
-    },
-    {
-      id: "4",
-      tipe: "decision",
-      label: "Ada Tanda Terapi?",
-      kondisiYa: "Periksa Jumlah Sesi",
-      kondisiTidak: "Proses Pendaftaran Normal",
-    },
-    {
-      id: "5",
-      tipe: "decision",
-      label: "Status Sesi Terapi?",
-      kondisiYa: "Sudah Tuntas -> Masuk Poli Spesialis",
-      kondisiTidak: "Kurang -> Periksa Obat Rutin",
-    },
-    {
-      id: "6",
-      tipe: "decision",
-      label: "Periksa Kategori Khusus Obat Rutin?",
-      kondisiYa: "Jalur Khusus: DPJP Wajib Justifikasi Klinis",
-      kondisiTidak:
-        "Tolak Daftar Poli -> Geser Tanggal Kontrol -> Selesaikan Terapi",
-    },
-    { id: "7", tipe: "end", label: "Selesai Terapi & Klaim Layak Bayar" },
-  ],
-  flowchartModel: {
-    actors: {
-      admin: "Petugas Loket dan Tim Casemix",
-      system: "Sistem Informasi SIMRS NUHA V3",
-      customer: "Pasien Rehabilitasi Medik",
-    },
-    nodes: [
-      {
-        id: "node-start",
-        lane: "admin",
-        type: "terminator",
-        label: "Penerimaan Pasien & Berkas di Loket",
-        nextTargetId: "node-reg-doc",
-        arrowLabel: "Verifikasi Berkas",
-      },
-      {
-        id: "node-reg-doc",
-        lane: "admin",
-        type: "document",
-        label: "Pemeriksaan Kartu Kendali & Surat Rujukan",
-        nextTargetId: "node-sys-check",
-        arrowLabel: "Bridging Data",
-      },
-      {
-        id: "node-sys-check",
-        lane: "system",
-        type: "data",
-        label: "Verifikasi Database Pasien & Riwayat Tindakan SIMRS",
-        nextTargetId: "node-dec-terapi",
-        arrowLabel: "Skrining Berkas",
-      },
-      {
-        id: "node-dec-terapi",
-        lane: "admin",
-        type: "decision",
-        label: "Apakah Pasien Terdaftar dalam Rangkaian Terapi Aktif?",
-        targetYesId: "node-dec-sesi",
-        labelYes: "Ya / Terdaftar Terapi",
-        targetNoId: "node-adm-normal",
-        labelNo: "Tidak / Pasien Umum Non-Terapi",
-      },
-      {
-        id: "node-adm-normal",
-        lane: "system",
-        type: "process",
-        label: "Penerbitan SEP & Antrean Poli Reguler",
-        nextTargetId: "node-end",
-        arrowLabel: "Selesai Admisi",
-      },
-      {
-        id: "node-dec-sesi",
-        lane: "admin",
-        type: "decision",
-        label: "Apakah Sesi Terapi Sudah Tuntas (6 Sesi)?",
-        targetYesId: "node-adm-normal",
-        labelYes: "Ya / Tuntas 6 Sesi",
-        targetNoId: "node-dec-obat",
-        labelNo: "Tidak / Sesi Belum Genap",
-      },
-      {
-        id: "node-dec-obat",
-        lane: "admin",
-        type: "decision",
-        label: "Apakah Masuk Kategori Khusus Obat Rutin / Kronis?",
-        targetYesId: "node-dpjp-special",
-        labelYes: "Ya / Kasus Khusus Obat",
-        targetNoId: "node-reschedule",
-        labelNo: "Tidak / Terapi Wajib Selesai Dulu",
-      },
-      {
-        id: "node-reschedule",
-        lane: "system",
-        type: "document",
-        label: "Penundaan Kontrol Poli & Jadwal Ulang Terapi",
-        nextTargetId: "node-end",
-        arrowLabel: "Penyesuaian Tanggal",
-      },
-      {
-        id: "node-dpjp-special",
-        lane: "admin",
-        type: "process",
-        label: "Jalur Khusus DPJP: Konsultasi & Justifikasi Klinis",
-        nextTargetId: "node-end",
-        arrowLabel: "Dokumentasi RME",
-      },
-      {
-        id: "node-end",
-        lane: "customer",
-        type: "terminator",
-        label: "Selesai: Klaim Layak Bayar & Bebas TLB",
       },
     ],
   },
@@ -597,7 +472,7 @@ export const PRESET_LIST = [
       },
       prosedur: [
         {
-          noProses: "1.1",
+          noProses: "1",
           judulTahapan: "PENERIMAAN & VISUAL TRIAGE",
           langkah: [
             "Perawat triase menyambut pasien di zona transfer masuk IGD.",
@@ -608,7 +483,7 @@ export const PRESET_LIST = [
           pelaksana: "Perawat Triase IGD",
         },
         {
-          noProses: "1.2",
+          noProses: "2",
           judulTahapan: "PENGUKURAN TANDA VITAL LENGKAP & ALGORITMA ESI",
           langkah: [
             "Mengukur tekanan darah, laju nadi, frekuensi napas, saturasi oksigen (SpO2), suhu tubuh, dan skala nyeri.",
@@ -619,7 +494,7 @@ export const PRESET_LIST = [
           pelaksana: "Perawat Triase & Dokter Jaga IGD",
         },
         {
-          noProses: "1.3",
+          noProses: "3",
           judulTahapan: "TRANSFER PASIEN KE ZONA TINDAKAN",
           langkah: [
             "Pasien Kategori 1 langsung didorong ke Kamar Resusitasi dengan pendampingan dokter.",

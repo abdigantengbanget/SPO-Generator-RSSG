@@ -6,6 +6,7 @@ import {
   INSTITUTION_OPTIONS,
   getInstitutionBranding,
 } from "../utils/institutionBranding";
+import { PegawaiNameAutocomplete } from "./PegawaiNameAutocomplete";
 
 interface GenerateModalProps {
   isOpen: boolean;
@@ -389,8 +390,8 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   Ditetapkan Oleh (Kop Dokumen){" "}
                   <span className="text-rose-500">*</span>
                 </span>
-                <span className="text-[10px] font-medium text-rose-600">
-                  Wajib diisi lengkap
+                <span className="text-[10px] font-medium text-slate-500">
+                  Ketik manual atau pilih nama untuk isi jabatan otomatis
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -398,13 +399,17 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                     Nama &amp; Gelar <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <PegawaiNameAutocomplete
                     value={kepalaRumahSakit}
-                    onChange={(e) => setKepalaRumahSakit(e.target.value)}
+                    selectedJabatan={kepalaRumahSakitJabatan}
+                    onChangeName={(val) => setKepalaRumahSakit(val)}
+                    onSelectEntry={(entry) => {
+                      setKepalaRumahSakit(entry.nama);
+                      setKepalaRumahSakitJabatan(entry.jabatan);
+                    }}
                     required
-                    placeholder="Wajib diisi — contoh: dr. Tolib Bahasuan"
-                    className={`w-full rounded p-1.5 border text-xs font-semibold text-slate-900 focus:ring-emerald-500 focus:border-emerald-500 ${
+                    placeholder="Ketik atau pilih — contoh: dr. Tolib Bahasuan"
+                    inputClassName={`w-full rounded p-1.5 border text-xs font-semibold text-slate-900 focus:ring-emerald-500 focus:border-emerald-500 ${
                       isMissingField(kepalaRumahSakit)
                         ? "border-rose-400 bg-rose-50/40"
                         : "border-slate-300 bg-white"
@@ -420,7 +425,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                     value={kepalaRumahSakitJabatan}
                     onChange={(e) => setKepalaRumahSakitJabatan(e.target.value)}
                     required
-                    placeholder="Wajib diisi — contoh: Kepala Rumah Sakit"
+                    placeholder="Terisi otomatis / ketik manual jabatan"
                     className={`w-full rounded p-1.5 border text-xs font-semibold text-slate-900 focus:ring-emerald-500 focus:border-emerald-500 ${
                       isMissingField(kepalaRumahSakitJabatan)
                         ? "border-rose-400 bg-rose-50/40"
@@ -457,13 +462,17 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                     Nama & Gelar <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <PegawaiNameAutocomplete
                     value={drafterNama}
-                    onChange={(e) => setDrafterNama(e.target.value)}
+                    selectedJabatan={drafterJabatan}
+                    onChangeName={(val) => setDrafterNama(val)}
+                    onSelectEntry={(entry) => {
+                      setDrafterNama(entry.nama);
+                      setDrafterJabatan(entry.jabatan);
+                    }}
                     required
-                    placeholder="Wajib diisi nama & gelar"
-                    className={`w-full rounded p-1.5 border text-xs ${
+                    placeholder="Ketik atau pilih nama & gelar"
+                    inputClassName={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(drafterNama)
                         ? "border-rose-400 bg-rose-50/40"
                         : "border-slate-300 bg-white"
@@ -479,7 +488,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                     value={drafterJabatan}
                     onChange={(e) => setDrafterJabatan(e.target.value)}
                     required
-                    placeholder="Wajib diisi jabatan"
+                    placeholder="Otomatis / ketik jabatan"
                     className={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(drafterJabatan)
                         ? "border-rose-400 bg-rose-50/40"
@@ -498,13 +507,17 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                     Nama & Gelar <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <PegawaiNameAutocomplete
                     value={creatorNama}
-                    onChange={(e) => setCreatorNama(e.target.value)}
+                    selectedJabatan={creatorJabatan}
+                    onChangeName={(val) => setCreatorNama(val)}
+                    onSelectEntry={(entry) => {
+                      setCreatorNama(entry.nama);
+                      setCreatorJabatan(entry.jabatan);
+                    }}
                     required
-                    placeholder="Wajib diisi nama & gelar"
-                    className={`w-full rounded p-1.5 border text-xs ${
+                    placeholder="Ketik atau pilih nama & gelar"
+                    inputClassName={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(creatorNama)
                         ? "border-rose-400 bg-rose-50/40"
                         : "border-slate-300 bg-white"
@@ -520,7 +533,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                     value={creatorJabatan}
                     onChange={(e) => setCreatorJabatan(e.target.value)}
                     required
-                    placeholder="Wajib diisi jabatan"
+                    placeholder="Otomatis / ketik jabatan"
                     className={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(creatorJabatan)
                         ? "border-rose-400 bg-rose-50/40"
@@ -539,13 +552,17 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                   <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
                     Nama & Gelar <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="text"
+                  <PegawaiNameAutocomplete
                     value={reviewerNama}
-                    onChange={(e) => setReviewerNama(e.target.value)}
+                    selectedJabatan={reviewerJabatan}
+                    onChangeName={(val) => setReviewerNama(val)}
+                    onSelectEntry={(entry) => {
+                      setReviewerNama(entry.nama);
+                      setReviewerJabatan(entry.jabatan);
+                    }}
                     required
-                    placeholder="Wajib diisi nama & gelar"
-                    className={`w-full rounded p-1.5 border text-xs ${
+                    placeholder="Ketik atau pilih nama & gelar"
+                    inputClassName={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(reviewerNama)
                         ? "border-rose-400 bg-rose-50/40"
                         : "border-slate-300 bg-white"
@@ -561,7 +578,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                     value={reviewerJabatan}
                     onChange={(e) => setReviewerJabatan(e.target.value)}
                     required
-                    placeholder="Wajib diisi jabatan"
+                    placeholder="Otomatis / ketik jabatan"
                     className={`w-full rounded p-1.5 border text-xs ${
                       isMissingField(reviewerJabatan)
                         ? "border-rose-400 bg-rose-50/40"

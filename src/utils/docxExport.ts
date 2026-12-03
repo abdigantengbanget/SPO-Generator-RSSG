@@ -19,7 +19,7 @@ import {
   Header,
   PageNumber,
 } from "docx";
-import { SpoDocument } from "../types/spo";
+import { SpoDocument, FlowNode } from "../types/spo";
 import { buildFlowchartSvgMarkup } from "./flowchartHelper";
 import { formatSpoVersionLabel } from "./spoFormatHelper";
 import { getInstitutionBranding } from "./institutionBranding";
@@ -226,6 +226,203 @@ async function svgToPngBytes(
       img.src = url;
     } catch {
       resolve(null);
+    }
+  });
+}
+
+async function svgToSlicedPngBuffers(
+  svgString: string,
+  width: number,
+  height: number,
+  nodes: FlowNode[],
+  maxDocxWidth = 660,
+  maxDocxHeightPerPage = 820,
+): Promise<{ bytes: ArrayBuffer; targetW: number; targetH: number }[]> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return [];
+  }
+
+  return new Promise((resolve) => {
+    try {
+      const svgBlob = new Blob([svgString], {
+        type: "image/svg+xml;charset=utf-8",
+      });
+      const url = URL.createObjectURL(svgBlob);
+      const img = new Image();
+
+      img.onload = async () => {
+        try {
+          const dpiScale = 2.5;
+          const fullCanvas = document.createElement("canvas");
+          fullCanvas.width = Math.round(width * dpiScale);
+          fullCanvas.height = Math.round(height * dpiScale);
+          const fullCtx = fullCanvas.getContext("2d");
+          if (!fullCtx) {
+            URL.revokeObjectURL(url);
+            resolve([]);
+            return;
+          }
+          fullCtx.fillStyle = "#ffffff";
+          fullCtx.fillRect(0, 0, fullCanvas.width, fullCanvas.height);
+          fullCtx.scale(dpiScale, dpiScale);
+          fullCtx.drawImage(img, 0, 0, width, height);
+
+          const widthScale = Math.min(1, maxDocxWidth / width);
+          const targetW = Math.round(width * widthScale);
+          const maxSliceSvgH = Math.floor(maxDocxHeightPerPage / widthScale);
+
+          // Fits comfortably on a single A4 page at full width
+          if (height <= maxSliceSvgH) {
+            fullCanvas.toBlob(
+              async (pngBlob) => {
+                URL.revokeObjectURL(url);
+                if (!pngBlob) {
+                  resolve([]);
+                  return;
+                }
+                resolve([
+                  {
+                    bytes: await pngBlob.arrayBuffer(),
+                    targetW,
+                    targetH: Math.round(height * widthScale),
+                  },
+                ]);
+              },
+              "image/png",
+              1.0,
+            );
+            return;
+          }
+
+          // Compute safe vertical cut points strictly between node rows so no symbol is clipped
+          const sortedIntervals = [...nodes]
+            .map((n) => ({
+              top: Math.max(44, n.y || 0),
+              bottom: (n.y || 0) + (n.height || 74),
+            }))
+            .sort((a, b) => a.top - b.top);
+
+          const safeGaps: number[] = [];
+          for (let i = 0; i < sortedIntervals.length - 1; i++) {
+            const currEnd = sortedIntervals[i].bottom;
+            const nextStart = sortedIntervals[i + 1].top;
+            if (nextStart - currEnd >= 12) {
+              safeGaps.push(Math.round((currEnd + nextStart) / 2));
+            }
+          }
+
+          const headerH = 44; // Repeat swimlane actor header bar on continuation slices
+          const slices: {
+            startY: number;
+            endY: number;
+            includeHeader: boolean;
+          }[] = [];
+          let cursorY = 0;
+
+          while (cursorY < height) {
+            const isFirst = slices.length === 0;
+            const budget = isFirst
+              ? maxSliceSvgH
+              : Math.max(260, maxSliceSvgH - headerH);
+            const maxAllowedEnd = cursorY + budget;
+
+            if (maxAllowedEnd >= height - 20) {
+              slices.push({
+                startY: cursorY,
+                endY: height,
+                includeHeader: !isFirst,
+              });
+              break;
+            }
+
+            const candidateCut = safeGaps
+              .filter((g) => g > cursorY + 120 && g <= maxAllowedEnd)
+              .pop();
+
+            const nextCut = candidateCut ?? maxAllowedEnd;
+            slices.push({
+              startY: cursorY,
+              endY: nextCut,
+              includeHeader: !isFirst,
+            });
+            cursorY = nextCut;
+          }
+
+          const results: {
+            bytes: ArrayBuffer;
+            targetW: number;
+            targetH: number;
+          }[] = [];
+          for (const sl of slices) {
+            const bodySvgH = sl.endY - sl.startY;
+            const totalSliceSvgH = (sl.includeHeader ? headerH : 0) + bodySvgH;
+            const sliceCanvas = document.createElement("canvas");
+            sliceCanvas.width = Math.round(width * dpiScale);
+            sliceCanvas.height = Math.round(totalSliceSvgH * dpiScale);
+            const sCtx = sliceCanvas.getContext("2d");
+            if (!sCtx) continue;
+            sCtx.fillStyle = "#ffffff";
+            sCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+
+            let destY = 0;
+            if (sl.includeHeader) {
+              const headerPxH = Math.round(headerH * dpiScale);
+              sCtx.drawImage(
+                fullCanvas,
+                0,
+                0,
+                sliceCanvas.width,
+                headerPxH,
+                0,
+                0,
+                sliceCanvas.width,
+                headerPxH,
+              );
+              destY = headerPxH;
+            }
+
+            const srcY = Math.round(sl.startY * dpiScale);
+            const srcH = Math.round(bodySvgH * dpiScale);
+            sCtx.drawImage(
+              fullCanvas,
+              0,
+              srcY,
+              sliceCanvas.width,
+              srcH,
+              0,
+              destY,
+              sliceCanvas.width,
+              srcH,
+            );
+
+            const blob = await new Promise<Blob | null>((resBlob) =>
+              sliceCanvas.toBlob((b) => resBlob(b), "image/png", 1.0),
+            );
+            if (blob) {
+              results.push({
+                bytes: await blob.arrayBuffer(),
+                targetW,
+                targetH: Math.round(totalSliceSvgH * widthScale),
+              });
+            }
+          }
+
+          URL.revokeObjectURL(url);
+          resolve(results);
+        } catch {
+          URL.revokeObjectURL(url);
+          resolve([]);
+        }
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        resolve([]);
+      };
+
+      img.src = url;
+    } catch {
+      resolve([]);
     }
   });
 }
@@ -1219,46 +1416,74 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     makeSubHeading("D.2 DIAGRAM ALUR PELAYANAN (FLOWCHART):", 220, true),
   ];
 
-  const { svg, width: svgW, height: svgH } = buildFlowchartSvgMarkup(spo);
-  const flowchartPngBytes = await svgToPngBytes(svg, svgW, svgH);
-  if (flowchartPngBytes) {
-    // 180mm printable A4 width ~= 680px at 96dpi; cap at 660px for crisp fit
-    const maxDocxWidth = 660;
-    const maxDocxHeight = 820;
-    const scaleRatio = Math.min(1, maxDocxWidth / svgW, maxDocxHeight / svgH);
-    const targetW = Math.round(svgW * scaleRatio);
-    const targetH = Math.round(svgH * scaleRatio);
-
+  const {
+    svg,
+    width: svgW,
+    height: svgH,
+    model: flowchartModel,
+  } = buildFlowchartSvgMarkup(spo);
+  if (flowchartModel.nodes.length === 0) {
     flowchartParagraphs.push(
       new Paragraph({
-        alignment: AlignmentType.CENTER,
         spacing: { before: 40, after: 140 },
         children: [
-          new ImageRun({
-            type: "png",
-            data: flowchartPngBytes,
-            transformation: {
-              width: targetW,
-              height: targetH,
+          makeRun(
+            "[Diagram alur belum tersedia. Silakan lengkapi atau generate SPO terlebih dahulu.]",
+            {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
             },
-          }),
+          ),
         ],
       }),
     );
-  } else if (spo.flowchartModel && spo.flowchartModel.nodes.length > 0) {
-    spo.flowchartModel.nodes.forEach((node, idx) => {
-      flowchartParagraphs.push(
-        new Paragraph({
-          spacing: { after: 50 },
-          children: [
-            makeRun(`${idx + 1}. ${node.label}`, {
-              size: 22,
-              color: COLOR_SLATE_800,
-            }),
-          ],
-        }),
-      );
-    });
+  } else {
+    const slicedImages = await svgToSlicedPngBuffers(
+      svg,
+      svgW,
+      svgH,
+      flowchartModel.nodes,
+      660,
+      820,
+    );
+    if (slicedImages.length > 0) {
+      slicedImages.forEach((imgSlice, sIdx) => {
+        flowchartParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: {
+              before: sIdx === 0 ? 40 : 80,
+              after: sIdx === slicedImages.length - 1 ? 140 : 80,
+            },
+            children: [
+              new ImageRun({
+                type: "png",
+                data: imgSlice.bytes,
+                transformation: {
+                  width: imgSlice.targetW,
+                  height: imgSlice.targetH,
+                },
+              }),
+            ],
+          }),
+        );
+      });
+    } else {
+      flowchartModel.nodes.forEach((node, idx) => {
+        flowchartParagraphs.push(
+          new Paragraph({
+            spacing: { after: 50 },
+            children: [
+              makeRun(`${idx + 1}. ${node.label}`, {
+                size: 22,
+                color: COLOR_SLATE_800,
+              }),
+            ],
+          }),
+        );
+      });
+    }
   }
 
   // =========================================================================

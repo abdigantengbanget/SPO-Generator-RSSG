@@ -396,18 +396,18 @@ Pedoman Penulisan SPO Berkualitas Tinggi:
      - C.1 Ketentuan Kebijakan: Minimal 5-6 klausul kebijakan tegas yang mengikat, merujuk regulasi nasional/direktur, hak dan batasan kewenangan.
      - C.2 Analisis Risiko & Mitigasi (Risk Register Operasional): Minimal 4-5 risiko nyata dengan kode (R1, R2, dll), Proses/Aktivitas, Nama Risiko, Deskripsi Risiko mendalam, dan Pengendalian Risiko / Mitigasi konkret.
    - D. PROSEDUR PELAKSANAAN:
-     - D.1 Uraian Alur Prosedur Operasional: Minimal 5-7 tahapan berurutan (misal 5.1, 5.2, dst). Setiap tahapan memiliki:
+     - D.1 Uraian Alur Prosedur Operasional: Minimal 5-7 tahapan berurutan dengan nomor proses angka bulat berurutan: "1", "2", "3", "4", "5", dst (DILARANG memakai format 5.1, 5.2, atau 1.1). Setiap tahapan memiliki:
        * Judul tahapan yang jelas
-       * Deskripsi butir-butir langkah teknis rinci (1, 2, 3...)
+       * Deskripsi butir-butir langkah teknis / aktivitas rinci (minimal 2-4 aktivitas terperinci per tahapan)
        * Lead time yang realistis (contoh: "3 Menit", "5 Menit", "15 Menit", "H+1 s.d. H+2")
-       * Pelaksana / Fungsi yang bertanggung jawab spesifik
+       * Pelaksana / Fungsi yang bertanggung jawab spesifik. ATURAN PENTING PELAKSANA: Gunakan penamaan pelaksana yang KONSISTEN persis sama untuk tahapan-tahapan yang dikerjakan oleh aktor/peran yang sama (jika seluruh prosedur hanya 1 pelaksana, gunakan nama yang identik di semua tahapan; jika 2 pelaksana, gunakan 2 nama konsisten, dst. Jangan mengarang aktor tambahan).
    - E. TANGGUNG JAWAB UNIT TERKAIT:
      - Minimal 4-6 unit kerja dengan rincian poin tanggung jawab yang jelas.
    - F. FORMULIR & DOKUMEN PENDUKUNG:
      - F.1 Dokumen Terkait: 4-6 formulir resmi, sistem IT (contoh SIMRS, V-Claim), lembar verifikasi, atau kartu kendali.
      - F.2 Riwayat Perubahan Dokumen: Tanggal, Versi, Deskripsi ringkas latar belakang revisi/penyusunan.
    - DIAGRAM ALUR (FLOWCHART NODES):
-     - HARUS 100% SELARAS, IDENTIK URUTANNYA, DAN SESUAI NOMOR TAHAPAN dengan tabel D.1 (prosedur). Setiap tahapan pada prosedur (5.1, 5.2, 5.3, dst) wajib muncul berurutan di diagram alur dengan label yang sama persis, disisipkan simbol keputusan (decision Ya/Tidak) tepat setelah tahapan yang memuat verifikasi/skrining/kelayakan.
+     - HARUS 100% SELARAS DAN IDENTIK URUTANNYA dengan tabel D.1 (prosedur). Setiap tahapan pada prosedur (1, 2, 3, 4, 5, dst) terwakili tepat sebagai node berurutan pada diagram alur, dengan kolom aktor swimlane yang otomatis dibentuk dinamis sesuai pelaksana nyata pada D.1 (1 pelaksana = 1 kolom, 2 pelaksana = 2 kolom, dst), serta node keputusan (decision Ya/Tidak) jika ada percabangan verifikasi/kelayakan.
 `;
 
 const SPO_OPENROUTER_JSON_CONTRACT = `
@@ -434,7 +434,7 @@ Kembalikan HANYA 1 objek JSON valid (tanpa teks pembuka/penutup, tanpa penjelasa
   },
   "prosedur": [
     {
-      "noProses": "5.1",
+      "noProses": "1",
       "judulTahapan": "string",
       "langkah": ["string"],
       "leadTime": "string",
@@ -449,18 +449,13 @@ Kembalikan HANYA 1 objek JSON valid (tanpa teks pembuka/penutup, tanpa penjelasa
   "alurFlowchart": [
     {
       "id": "string",
-      "noProsesTerkait": "5.1",
+      "noProsesTerkait": "1",
       "tipe": "start | process | decision | end",
       "label": "string",
       "kondisiYa": "Ya",
       "kondisiTidak": "Tidak"
     }
-  ],
-  "aktorFlowchart": {
-    "admin": "string",
-    "system": "string",
-    "customer": "string"
-  }
+  ]
 }`;
 
 function extractJsonFromModelText(rawText: string): any {
@@ -629,17 +624,21 @@ function assembleFullSpoDocument(parsedJson: any, params: AssembleSpoParams) {
     : [];
   const normalizedProsedur = rawProsedur
     .filter((p: any) => p && typeof p === "object")
-    .map((p: any, idx: number) => ({
-      noProses: String(p.noProses || `5.${idx + 1}`),
-      judulTahapan: String(p.judulTahapan || `TAHAPAN ${idx + 1}`),
-      langkah: Array.isArray(p.langkah)
-        ? p.langkah.map((s: any) => String(s))
-        : p.langkah
-          ? [String(p.langkah)]
-          : ["Laksanakan tahapan sesuai standar operasional."],
-      leadTime: String(p.leadTime || "5 Menit"),
-      pelaksana: String(p.pelaksana || "Petugas Terkait"),
-    }));
+    .map((p: any, idx: number) => {
+      const rawNo = String(p.noProses ?? "").trim();
+      const normalizedNo = /^\d+$/.test(rawNo) ? rawNo : String(idx + 1);
+      return {
+        noProses: normalizedNo,
+        judulTahapan: String(p.judulTahapan || `TAHAPAN ${idx + 1}`),
+        langkah: Array.isArray(p.langkah)
+          ? p.langkah.map((s: any) => String(s))
+          : p.langkah
+            ? [String(p.langkah)]
+            : ["Laksanakan tahapan sesuai standar operasional."],
+        leadTime: String(p.leadTime || "5 Menit"),
+        pelaksana: String(p.pelaksana || "Petugas Terkait"),
+      };
+    });
 
   if (normalizedProsedur.length === 0) {
     throw new Error(
@@ -750,18 +749,22 @@ function assembleFullSpoDocument(parsedJson: any, params: AssembleSpoParams) {
   };
 
   if (Array.isArray(fullSPO.alurFlowchart)) {
-    fullSPO.alurFlowchart = fullSPO.alurFlowchart.map(
-      (n: any, idx: number) => ({
+    fullSPO.alurFlowchart = fullSPO.alurFlowchart.map((n: any, idx: number) => {
+      let rawTerkait = n?.noProsesTerkait
+        ? String(n.noProsesTerkait).trim()
+        : undefined;
+      if (rawTerkait && /^\d+\.(\d+)$/.test(rawTerkait)) {
+        rawTerkait = rawTerkait.replace(/^\d+\./, "");
+      }
+      return {
         id: String(n?.id || `alur-${idx + 1}`),
-        noProsesTerkait: n?.noProsesTerkait
-          ? String(n.noProsesTerkait)
-          : undefined,
+        noProsesTerkait: rawTerkait,
         tipe: n?.tipe || "process",
         label: String(n?.label || `Langkah ${idx + 1}`),
         kondisiYa: n?.kondisiYa ? String(n.kondisiYa) : undefined,
         kondisiTidak: n?.kondisiTidak ? String(n.kondisiTidak) : undefined,
-      }),
-    );
+      };
+    });
   }
   fullSPO.flowchartModel = buildFlowchartModelFromSpo(fullSPO);
   fullSPO.alurFlowchart = fullSPO.flowchartModel.nodes.map(
@@ -843,8 +846,8 @@ Unit Kerja Utama: "${unitTerkait || "Unit terkait di rumah sakit"}"
 
 KETENTUAN WAJIB SINKRONISASI:
 1. F.2 Riwayat Perubahan Dokumen HARUS mengikuti persis No. Revisi ("${effectiveRevisi}") dan Tanggal Terbit ("${effectiveTanggal}"). DILARANG mengarang nomor versi/revisi atau tahun masa lalu yang tidak sesuai dengan No. Revisi "${effectiveRevisi}".
-2. aktorFlowchart (3 kolom swimlane: admin, system, customer) HARUS spesifik sesuai unit & pelaksana nyata pada SPO "${judul}" (contoh: "Dokter & Perawat Poliklinik", "Sistem Antrean & RME SIMRS", "Pasien Rawat Jalan"). JANGAN gunakan istilah generik seperti "Petugas Pelaksana Tindakan Medis".
-3. D.2 alurFlowchart WAJIB 100% SELARAS & SAMA URUTANNYA dengan D.1 prosedur (setiap noProses 5.1, 5.2, 5.3... pada tabel prosedur harus hadir berurutan pada alurFlowchart dengan judul yang sama, serta sertakan noProsesTerkait pada node decision jika ada percabangan Ya/Tidak).
+2. D.1 prosedur[].pelaksana WAJIB spesifik sesuai peran pelaksana nyata pada SPO "${judul}" dan konsisten di seluruh tahapan (jika tahapan dikerjakan aktor yang sama, tulis nama pelaksana yang persis sama sehingga jumlah kolom aktor pada flowchart otomatis akurat 1-to-1 tanpa kolom kosong/tambahan fiktif).
+3. D.2 alurFlowchart WAJIB 100% SELARAS & SAMA URUTANNYA dengan D.1 prosedur (gunakan nomor proses bulat 1, 2, 3, 4, 5... pada tabel prosedur, jangan pakai 5.1/5.2; serta sertakan noProsesTerkait pada node decision jika ada percabangan Ya/Tidak).
 Pastikan data teknis, klausul kebijakan, tabel risk register, dan uraian alur prosedur operasional sangat tajam, terperinci, dan siap diimplementasikan.`;
 
   const assembleParams: AssembleSpoParams = {
@@ -955,7 +958,11 @@ Pastikan data teknis, klausul kebijakan, tabel risk register, dan uraian alur pr
               items: {
                 type: Type.OBJECT,
                 properties: {
-                  noProses: { type: Type.STRING },
+                  noProses: {
+                    type: Type.STRING,
+                    description:
+                      'Nomor urut proses bulat berurutan: "1", "2", "3", dst (bukan 5.1)',
+                  },
                   judulTahapan: { type: Type.STRING },
                   langkah: {
                     type: Type.ARRAY,
@@ -1018,7 +1025,7 @@ Pastikan data teknis, klausul kebijakan, tabel risk register, dan uraian alur pr
                   noProsesTerkait: {
                     type: Type.STRING,
                     description:
-                      "Nomor proses D.1 terkait (misal 5.1, 5.2) agar sinkron 1-to-1 dengan tabel prosedur",
+                      "Nomor proses D.1 terkait (misal 1, 2, 3) agar sinkron 1-to-1 dengan tabel prosedur",
                   },
                   tipe: {
                     type: Type.STRING,
@@ -1034,29 +1041,6 @@ Pastikan data teknis, klausul kebijakan, tabel risk register, dan uraian alur pr
                 },
                 required: ["id", "tipe", "label"],
               },
-            },
-            aktorFlowchart: {
-              type: Type.OBJECT,
-              description:
-                "Nama 3 kolom aktor swimlane diagram alur yang spesifik dengan topik SPO ini",
-              properties: {
-                admin: {
-                  type: Type.STRING,
-                  description:
-                    "Nama petugas/pelaksana klinis/operasional utama (tanpa garis miring)",
-                },
-                system: {
-                  type: Type.STRING,
-                  description:
-                    "Nama sistem informasi SIMRS/unit penunjang khusus topik ini",
-                },
-                customer: {
-                  type: Type.STRING,
-                  description:
-                    "Nama pihak pemohon/pasien/unit pengirim pada topik ini",
-                },
-              },
-              required: ["admin", "system", "customer"],
             },
           },
           required: [

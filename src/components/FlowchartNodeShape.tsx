@@ -1,5 +1,5 @@
-import React, { useRef } from 'react';
-import { FlowNode, FlowNodeType, FlowLane } from '../types/spo';
+import React, { useRef } from "react";
+import { FlowNode, FlowNodeType, FlowLane } from "../types/spo";
 import {
   Trash2,
   Plus,
@@ -8,7 +8,7 @@ import {
   HelpCircle,
   StopCircle,
   Copy,
-} from 'lucide-react';
+} from "lucide-react";
 
 interface FlowchartNodeShapeProps {
   node: FlowNode;
@@ -16,24 +16,23 @@ interface FlowchartNodeShapeProps {
   isConnectSource?: boolean;
   isDirectEditMode: boolean;
   isConnectMode?: boolean;
-  snappedPort?: 'top' | 'bottom' | 'left' | 'right' | null;
   onSelect: () => void;
   onUpdateNode: (patch: Partial<FlowNode>) => void;
   onDeleteNode: () => void;
   onDuplicateNode?: (nodeId: string) => void;
-  onStartConnect: (nodeId: string, handle?: 'top' | 'bottom' | 'left' | 'right') => void;
-  onPinMouseDown?: (
+  onStartConnect: (
+    nodeId: string,
+    handle?: "top" | "bottom" | "left" | "right",
+  ) => void;
+  onPinClick?: (
+    nodeId: string,
+    handle: "top" | "bottom" | "left" | "right",
+  ) => void;
+  onStartResize?: (
     e: React.MouseEvent,
     nodeId: string,
-    handle: 'top' | 'bottom' | 'left' | 'right'
+    dir: "se" | "e" | "s",
   ) => void;
-  onPinMouseUp?: (
-    e: React.MouseEvent,
-    nodeId: string,
-    handle: 'top' | 'bottom' | 'left' | 'right'
-  ) => void;
-  onPinClick?: (nodeId: string, handle: 'top' | 'bottom' | 'left' | 'right') => void;
-  onStartResize?: (e: React.MouseEvent, nodeId: string, dir: 'se' | 'e' | 's') => void;
   onQuickAppend: (sourceId: string, type: FlowNodeType) => void;
   actors?: {
     admin: string;
@@ -50,14 +49,11 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
   isConnectSource = false,
   isDirectEditMode,
   isConnectMode = false,
-  snappedPort = null,
   onSelect,
   onUpdateNode,
   onDeleteNode,
   onDuplicateNode,
   onStartConnect,
-  onPinMouseDown,
-  onPinMouseUp,
   onPinClick,
   onStartResize,
   onQuickAppend,
@@ -66,7 +62,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
 
   const handlePinAction = (
     e: React.MouseEvent,
-    handle: 'top' | 'bottom' | 'left' | 'right'
+    handle: "top" | "bottom" | "left" | "right",
   ) => {
     e.stopPropagation();
     if (onPinClick) {
@@ -103,20 +99,6 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
   // Place compact action bar below node if near top lane header so it never clips
   const placePadBelow = (node.y || 0) < 95;
 
-  const pinClass = (handle: 'top' | 'bottom' | 'left' | 'right') => {
-    const isSnapped = snappedPort === handle;
-    if (isSnapped) {
-      return 'bg-emerald-500 opacity-100 scale-135 ring-4 ring-emerald-300/80';
-    }
-    if (isConnectMode) {
-      return 'bg-emerald-600 opacity-100 scale-110 hover:scale-125 ring-2 ring-emerald-300';
-    }
-    if (isSelected) {
-      return 'bg-[#0078d4] opacity-90 hover:opacity-100 hover:scale-125';
-    }
-    return 'bg-[#0078d4] opacity-0 group-hover:opacity-100 hover:scale-125';
-  };
-
   return (
     <div
       onClick={(e) => {
@@ -125,7 +107,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
       }}
       onDoubleClick={handleDoubleClickNode}
       className={`relative w-full h-full select-none group ${
-        isSelected ? 'z-30' : 'z-10'
+        isSelected ? "z-30" : "z-10"
       }`}
     >
       {/* Visio-Style Selection Bounding Box & Interactive Resize Handles */}
@@ -133,8 +115,8 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
         <div
           className={`absolute -inset-1.5 border-2 pointer-events-none rounded-sm z-30 ${
             isConnectSource
-              ? 'border-emerald-600 ring-2 ring-emerald-500/25'
-              : 'border-[#0078d4]'
+              ? "border-emerald-600 ring-2 ring-emerald-500/25"
+              : "border-[#0078d4]"
           }`}
         >
           {/* Decorative Corner Handles */}
@@ -145,7 +127,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           <span
             onMouseDown={(e) => {
               e.stopPropagation();
-              onStartResize?.(e, node.id, 'se');
+              onStartResize?.(e, node.id, "se");
             }}
             title="Tarik untuk mengubah lebar & tinggi simbol"
             className="no-print pointer-events-auto cursor-nwse-resize absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 bg-[#0078d4] border-2 border-white shadow-sm hover:scale-125 transition-transform"
@@ -155,7 +137,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           <span
             onMouseDown={(e) => {
               e.stopPropagation();
-              onStartResize?.(e, node.id, 's');
+              onStartResize?.(e, node.id, "s");
             }}
             title="Tarik untuk mengubah tinggi simbol"
             className="no-print pointer-events-auto cursor-ns-resize absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-4 h-2.5 bg-white border-2 border-[#0078d4] shadow-2xs hover:bg-[#0078d4]"
@@ -164,7 +146,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           <span
             onMouseDown={(e) => {
               e.stopPropagation();
-              onStartResize?.(e, node.id, 'e');
+              onStartResize?.(e, node.id, "e");
             }}
             title="Tarik untuk mengubah lebar simbol"
             className="no-print pointer-events-auto cursor-ew-resize absolute top-1/2 -right-1.5 -translate-y-1/2 w-2.5 h-4 bg-white border-2 border-[#0078d4] shadow-2xs hover:bg-[#0078d4]"
@@ -178,61 +160,74 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
       </div>
 
       {/* 4-Side Connection Pin Handles (Top, Right, Bottom, Left) */}
-      {(
-        [
-          {
-            handle: 'top' as const,
-            pos: '-top-2.5 left-1/2 -translate-x-1/2',
-            label: 'atas',
-          },
-          {
-            handle: 'right' as const,
-            pos: 'top-1/2 -right-2.5 -translate-y-1/2',
-            label: 'kanan',
-          },
-          {
-            handle: 'bottom' as const,
-            pos: '-bottom-2.5 left-1/2 -translate-x-1/2',
-            label: 'bawah',
-          },
-          {
-            handle: 'left' as const,
-            pos: 'top-1/2 -left-2.5 -translate-y-1/2',
-            label: 'kiri',
-          },
-        ] as const
-      ).map(({ handle, pos, label }) => (
-        <button
-          key={handle}
-          type="button"
-          data-flow-pin="true"
-          data-node-id={node.id}
-          data-port={handle}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-            if (onPinMouseDown) {
-              onPinMouseDown(e, node.id, handle);
-            }
-          }}
-          onMouseUp={(e) => {
-            if (onPinMouseUp) {
-              e.stopPropagation();
-              onPinMouseUp(e, node.id, handle);
-            }
-          }}
-          onClick={(e) => handlePinAction(e, handle)}
-          className={`no-print absolute ${pos} w-5 h-5 rounded-full border-2 border-white shadow-md transition-all cursor-crosshair z-35 flex items-center justify-center text-white text-[10px] font-black leading-none ${pinClass(
-            handle
-          )}`}
-          title={
-            isConnectMode
-              ? `Lepaskan atau klik untuk menyambung panah ke sisi ${label} simbol ini`
-              : `Tarik atau klik untuk menarik panah dari sisi ${label}`
-          }
-        >
-          +
-        </button>
-      ))}
+      <button
+        type="button"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => handlePinAction(e, "top")}
+        className={`no-print absolute -top-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-white shadow-md transition-all cursor-crosshair z-35 flex items-center justify-center text-white text-[10px] font-black leading-none ${
+          isConnectMode
+            ? "bg-emerald-600 opacity-100 scale-110 hover:scale-125 ring-2 ring-emerald-300"
+            : "bg-[#0078d4] opacity-0 group-hover:opacity-100 hover:scale-125"
+        }`}
+        title={
+          isConnectMode
+            ? "Sambungkan panah ke sisi atas simbol ini"
+            : "Tarik panah dari sisi atas"
+        }
+      >
+        +
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => handlePinAction(e, "right")}
+        className={`no-print absolute top-1/2 -right-2.5 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white shadow-md transition-all cursor-crosshair z-35 flex items-center justify-center text-white text-[10px] font-black leading-none ${
+          isConnectMode
+            ? "bg-emerald-600 opacity-100 scale-110 hover:scale-125 ring-2 ring-emerald-300"
+            : "bg-[#0078d4] opacity-0 group-hover:opacity-100 hover:scale-125"
+        }`}
+        title={
+          isConnectMode
+            ? "Sambungkan panah ke sisi kanan simbol ini"
+            : "Tarik panah dari sisi kanan"
+        }
+      >
+        +
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => handlePinAction(e, "bottom")}
+        className={`no-print absolute -bottom-2.5 left-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-white shadow-md transition-all cursor-crosshair z-35 flex items-center justify-center text-white text-[10px] font-black leading-none ${
+          isConnectMode
+            ? "bg-emerald-600 opacity-100 scale-110 hover:scale-125 ring-2 ring-emerald-300"
+            : "bg-[#0078d4] opacity-0 group-hover:opacity-100 hover:scale-125"
+        }`}
+        title={
+          isConnectMode
+            ? "Sambungkan panah ke sisi bawah simbol ini"
+            : "Tarik panah dari sisi bawah"
+        }
+      >
+        +
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.stopPropagation()}
+        onClick={(e) => handlePinAction(e, "left")}
+        className={`no-print absolute top-1/2 -left-2.5 -translate-y-1/2 w-5 h-5 rounded-full border-2 border-white shadow-md transition-all cursor-crosshair z-35 flex items-center justify-center text-white text-[10px] font-black leading-none ${
+          isConnectMode
+            ? "bg-emerald-600 opacity-100 scale-110 hover:scale-125 ring-2 ring-emerald-300"
+            : "bg-[#0078d4] opacity-0 group-hover:opacity-100 hover:scale-125"
+        }`}
+        title={
+          isConnectMode
+            ? "Sambungkan panah ke sisi kiri simbol ini"
+            : "Tarik panah dari sisi kiri"
+        }
+      >
+        +
+      </button>
 
       {/* Compact Non-Clipping Quick Action Pad (Detail Editing lives in Right Inspector) */}
       {isSelected && !isConnectMode && (
@@ -240,12 +235,12 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
           className={`no-print absolute left-1/2 -translate-x-1/2 ${
-            placePadBelow ? '-bottom-11' : '-top-11'
+            placePadBelow ? "-bottom-11" : "-top-11"
           } bg-slate-900 text-white rounded-lg shadow-xl px-1.5 py-1 flex items-center space-x-1 border border-slate-700 z-40 whitespace-nowrap`}
         >
           <button
             type="button"
-            onClick={() => onQuickAppend(node.id, 'process')}
+            onClick={() => onQuickAppend(node.id, "process")}
             className="flex items-center space-x-1 px-2 py-1 rounded text-[11px] font-semibold bg-slate-800 hover:bg-blue-600 text-slate-100 transition-colors cursor-pointer"
             title="Tambah langkah Proses baru di bawah dan langsung hubungkan panah"
           >
@@ -255,7 +250,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onQuickAppend(node.id, 'decision')}
+            onClick={() => onQuickAppend(node.id, "decision")}
             className="p-1.5 rounded bg-slate-800 hover:bg-amber-600 text-amber-300 hover:text-white transition-colors cursor-pointer"
             title="Tambah percabangan Keputusan di bawah dan hubungkan panah"
           >
@@ -263,7 +258,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onQuickAppend(node.id, 'end')}
+            onClick={() => onQuickAppend(node.id, "end")}
             className="p-1.5 rounded bg-slate-800 hover:bg-rose-600 text-rose-300 hover:text-white transition-colors cursor-pointer"
             title="Tambah simbol Selesai di bawah dan hubungkan panah"
           >
@@ -272,7 +267,7 @@ export const FlowchartNodeShape: React.FC<FlowchartNodeShapeProps> = ({
           <div className="w-px h-4 bg-slate-700 mx-0.5" />
           <button
             type="button"
-            onClick={() => onStartConnect(node.id, 'bottom')}
+            onClick={() => onStartConnect(node.id, "bottom")}
             className="flex items-center space-x-1 px-2 py-1 rounded text-[11px] font-semibold bg-slate-800 hover:bg-emerald-600 text-emerald-300 hover:text-white transition-colors cursor-pointer"
             title="Tarik panah ke simbol lain"
           >
@@ -310,11 +305,15 @@ function renderEditableBpmnShape(
   node: FlowNode,
   onUpdate: (patch: Partial<FlowNode>) => void,
   textareaRef: React.RefObject<HTMLTextAreaElement | null>,
-  isSelected: boolean
+  isSelected: boolean,
 ) {
   const currentFontSize =
     node.fontSize ||
-    (node.type === 'decision' || node.type === 'document' || node.type === 'datastore' ? 10 : 11);
+    (node.type === "decision" ||
+    node.type === "document" ||
+    node.type === "datastore"
+      ? 10
+      : 11);
   const w = node.width || 180;
   const h = node.height || 74;
 
@@ -325,13 +324,16 @@ function renderEditableBpmnShape(
   };
 
   switch (node.type) {
-    case 'start':
-    case 'terminator':
+    case "start":
+    case "terminator":
       return (
         <div className="w-full h-full px-3.5 py-2 rounded-full border-2 border-emerald-600 bg-emerald-50/95 shadow-md flex items-center justify-center text-center overflow-visible">
           <textarea
             ref={textareaRef}
-            rows={Math.max(1, Math.min(3, Math.ceil((node.label || '').length / 16)))}
+            rows={Math.max(
+              1,
+              Math.min(3, Math.ceil((node.label || "").length / 16)),
+            )}
             value={node.label}
             onMouseDown={stopDragWhenSelected}
             onChange={(e) => onUpdate({ label: e.target.value })}
@@ -342,12 +344,15 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'end':
+    case "end":
       return (
         <div className="w-full h-full px-3.5 py-2 rounded-full border-4 border-slate-900 bg-rose-50/95 shadow-md flex items-center justify-center text-center overflow-visible">
           <textarea
             ref={textareaRef}
-            rows={Math.max(1, Math.min(3, Math.ceil((node.label || '').length / 16)))}
+            rows={Math.max(
+              1,
+              Math.min(3, Math.ceil((node.label || "").length / 16)),
+            )}
             value={node.label}
             onMouseDown={stopDragWhenSelected}
             onChange={(e) => onUpdate({ label: e.target.value })}
@@ -358,8 +363,8 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'decision':
-    case 'gateway':
+    case "decision":
+    case "gateway":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -378,7 +383,10 @@ function renderEditableBpmnShape(
           <div className="relative z-10 px-6 py-2 w-full flex items-center justify-center text-center overflow-visible">
             <textarea
               ref={textareaRef}
-              rows={Math.max(2, Math.min(4, Math.ceil((node.label || '').length / 16)))}
+              rows={Math.max(
+                2,
+                Math.min(8, Math.ceil((node.label || "").length / 18)),
+              )}
               value={node.label}
               onMouseDown={stopDragWhenSelected}
               onChange={(e) => onUpdate({ label: e.target.value })}
@@ -390,7 +398,7 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'document':
+    case "document":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -409,7 +417,10 @@ function renderEditableBpmnShape(
           <div className="relative z-10 px-4 pb-3 pt-2 w-full flex items-center justify-center overflow-visible">
             <textarea
               ref={textareaRef}
-              rows={Math.max(2, Math.min(4, Math.ceil((node.label || '').length / 20)))}
+              rows={Math.max(
+                2,
+                Math.min(10, Math.ceil((node.label || "").length / 26)),
+              )}
               value={node.label}
               onMouseDown={stopDragWhenSelected}
               onChange={(e) => onUpdate({ label: e.target.value })}
@@ -421,8 +432,8 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'datastore':
-    case 'data':
+    case "datastore":
+    case "data":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -446,7 +457,10 @@ function renderEditableBpmnShape(
           <div className="relative z-10 px-4 pt-2.5 pb-2 w-full flex flex-col items-center justify-center overflow-visible">
             <textarea
               ref={textareaRef}
-              rows={Math.max(2, Math.min(4, Math.ceil((node.label || '').length / 20)))}
+              rows={Math.max(
+                2,
+                Math.min(10, Math.ceil((node.label || "").length / 26)),
+              )}
               value={node.label}
               onMouseDown={stopDragWhenSelected}
               onChange={(e) => onUpdate({ label: e.target.value })}
@@ -458,14 +472,17 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'subprocess':
+    case "subprocess":
       return (
         <div className="relative w-full h-full px-5 py-2.5 rounded-xl border-2 border-indigo-700 bg-indigo-50/70 shadow-md text-center flex items-center justify-center overflow-visible">
           <span className="pointer-events-none absolute top-1 bottom-1 left-2.5 w-px bg-indigo-400" />
           <span className="pointer-events-none absolute top-1 bottom-1 right-2.5 w-px bg-indigo-400" />
           <textarea
             ref={textareaRef}
-            rows={Math.max(2, Math.min(4, Math.ceil((node.label || '').length / 20)))}
+            rows={Math.max(
+              2,
+              Math.min(8, Math.ceil((node.label || "").length / 26)),
+            )}
             value={node.label}
             onMouseDown={stopDragWhenSelected}
             onChange={(e) => onUpdate({ label: e.target.value })}
@@ -476,13 +493,16 @@ function renderEditableBpmnShape(
         </div>
       );
 
-    case 'process':
+    case "process":
     default:
       return (
         <div className="w-full h-full p-2.5 rounded-xl border-2 border-slate-700 bg-white shadow-md text-center flex items-center justify-center overflow-visible">
           <textarea
             ref={textareaRef}
-            rows={Math.max(2, Math.min(4, Math.ceil((node.label || '').length / 22)))}
+            rows={Math.max(
+              2,
+              Math.min(10, Math.ceil((node.label || "").length / 28)),
+            )}
             value={node.label}
             onMouseDown={stopDragWhenSelected}
             onChange={(e) => onUpdate({ label: e.target.value })}
@@ -501,13 +521,17 @@ function renderEditableBpmnShape(
 function renderCleanBpmnShape(node: FlowNode) {
   const currentFontSize =
     node.fontSize ||
-    (node.type === 'decision' || node.type === 'document' || node.type === 'datastore' ? 10 : 11);
+    (node.type === "decision" ||
+    node.type === "document" ||
+    node.type === "datastore"
+      ? 10
+      : 11);
   const w = node.width || 180;
   const h = node.height || 74;
 
   switch (node.type) {
-    case 'start':
-    case 'terminator':
+    case "start":
+    case "terminator":
       return (
         <div className="w-full h-full px-3.5 py-2 rounded-full border-2 border-emerald-600 bg-emerald-50/95 shadow-sm flex items-center justify-center text-center overflow-visible">
           <div
@@ -519,7 +543,7 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'end':
+    case "end":
       return (
         <div className="w-full h-full px-3.5 py-2 rounded-full border-4 border-slate-900 bg-rose-50/95 shadow-sm flex items-center justify-center text-center overflow-visible">
           <div
@@ -531,8 +555,8 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'decision':
-    case 'gateway':
+    case "decision":
+    case "gateway":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -559,7 +583,7 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'document':
+    case "document":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -586,8 +610,8 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'datastore':
-    case 'data':
+    case "datastore":
+    case "data":
       return (
         <div className="relative w-full h-full flex items-center justify-center overflow-visible">
           <svg
@@ -619,7 +643,7 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'subprocess':
+    case "subprocess":
       return (
         <div className="relative w-full h-full px-5 py-2.5 rounded-xl border-2 border-indigo-700 bg-indigo-50/70 shadow-sm text-center flex items-center justify-center overflow-visible">
           <span className="pointer-events-none absolute top-1 bottom-1 left-2.5 w-px bg-indigo-400" />
@@ -633,7 +657,7 @@ function renderCleanBpmnShape(node: FlowNode) {
         </div>
       );
 
-    case 'process':
+    case "process":
     default:
       return (
         <div className="w-full h-full p-2.5 rounded-xl border-2 border-slate-700 bg-white shadow-sm text-center flex items-center justify-center overflow-visible">

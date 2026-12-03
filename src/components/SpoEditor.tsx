@@ -22,6 +22,7 @@ import {
   INSTITUTION_OPTIONS,
   getInstitutionBranding,
 } from "../utils/institutionBranding";
+import { PegawaiNameAutocomplete } from "./PegawaiNameAutocomplete";
 
 export type EditorTab =
   | "metadata"
@@ -90,6 +91,17 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
     });
   };
 
+  const updatePenetap = (nama: string, jabatan: string) => {
+    onChange({
+      ...spo,
+      metadata: {
+        ...spo.metadata,
+        kepalaRumahSakit: nama,
+        kepalaRumahSakitJabatan: jabatan,
+      },
+    });
+  };
+
   const updateApproval = (
     role: "drafter" | "creator" | "reviewer",
     key: "nama" | "jabatan",
@@ -102,6 +114,24 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
         [role]: {
           ...spo.metadata[role],
           [key]: val,
+        },
+      },
+    });
+  };
+
+  const updateApprovalPair = (
+    role: "drafter" | "creator" | "reviewer",
+    nama: string,
+    jabatan: string,
+  ) => {
+    onChange({
+      ...spo,
+      metadata: {
+        ...spo.metadata,
+        [role]: {
+          ...spo.metadata[role],
+          nama,
+          jabatan,
         },
       },
     });
@@ -327,13 +357,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
     };
     const rebuiltModel = buildFlowchartModelFromSpo({
       ...nextDoc,
-      flowchartModel: spo.flowchartModel
-        ? {
-            ...spo.flowchartModel,
-            nodes: [],
-            connections: undefined,
-          }
-        : undefined,
+      flowchartModel: undefined,
     });
     nextDoc.flowchartModel = rebuiltModel;
     nextDoc.alurFlowchart = rebuiltModel.nodes.map((node, idx) => ({
@@ -365,7 +389,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
   };
 
   const addProsedurStep = () => {
-    const newNo = `5.${spo.prosedur.length + 1}`;
+    const newNo = String(spo.prosedur.length + 1);
     syncProsedurAndFlowchart([
       ...spo.prosedur,
       {
@@ -649,10 +673,10 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
               </div>
 
               <div className="md:col-span-2 p-4 rounded-xl bg-slate-50 border border-slate-200">
-                <div className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-3 flex items-center justify-between">
+                <div className="text-xs font-bold uppercase tracking-wider text-emerald-800 mb-3 flex items-center justify-between gap-2">
                   <span>Ditetapkan Oleh (Kop Dokumen)</span>
-                  <span className="text-[10px] text-rose-600 font-semibold">
-                    Wajib Diisi
+                  <span className="text-[10px] text-slate-500 font-medium normal-case">
+                    Ketik manual atau pilih nama untuk mengisi jabatan otomatis
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -661,15 +685,18 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                       Nama Lengkap &amp; Gelar{" "}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <PegawaiNameAutocomplete
                       value={spo.metadata.kepalaRumahSakit}
-                      onChange={(e) =>
-                        updateMetadata("kepalaRumahSakit", e.target.value)
+                      selectedJabatan={spo.metadata.kepalaRumahSakitJabatan}
+                      onChangeName={(val) =>
+                        updateMetadata("kepalaRumahSakit", val)
+                      }
+                      onSelectEntry={(entry) =>
+                        updatePenetap(entry.nama, entry.jabatan)
                       }
                       required
-                      placeholder="Wajib diisi — contoh: dr. Tolib Bahasuan"
-                      className={`w-full text-xs font-semibold rounded-lg shadow-xs focus:border-emerald-500 focus:ring-emerald-500 p-2 border ${
+                      placeholder="Ketik atau pilih — contoh: dr. Tolib Bahasuan"
+                      inputClassName={`w-full text-xs font-semibold rounded-lg shadow-xs focus:border-emerald-500 focus:ring-emerald-500 p-2 border ${
                         !spo.metadata.kepalaRumahSakit?.trim()
                           ? "border-rose-300 bg-rose-50/30"
                           : "border-slate-300 bg-white"
@@ -695,7 +722,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                         )
                       }
                       required
-                      placeholder="Wajib diisi — contoh: Kepala Rumah Sakit"
+                      placeholder="Terisi otomatis / ketik manual jabatan"
                       className={`w-full text-xs font-semibold rounded-lg shadow-xs focus:border-emerald-500 focus:ring-emerald-500 p-2 border ${
                         !spo.metadata.kepalaRumahSakitJabatan?.trim()
                           ? "border-rose-300 bg-rose-50/30"
@@ -721,8 +748,8 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                 <span className="text-rose-500">*</span>
               </h3>
               <p className="text-xs text-slate-500">
-                Seluruh kolom nama dan jabatan pada lembar pengesahan wajib
-                diisi secara manual di sistem.
+                Ketik nama secara manual atau pilih dari daftar saran untuk
+                mengisi jabatan otomatis.
               </p>
             </div>
 
@@ -741,15 +768,18 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                       Nama Lengkap & Gelar{" "}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <PegawaiNameAutocomplete
                       value={spo.metadata.drafter.nama}
-                      onChange={(e) =>
-                        updateApproval("drafter", "nama", e.target.value)
+                      selectedJabatan={spo.metadata.drafter.jabatan}
+                      onChangeName={(val) =>
+                        updateApproval("drafter", "nama", val)
+                      }
+                      onSelectEntry={(entry) =>
+                        updateApprovalPair("drafter", entry.nama, entry.jabatan)
                       }
                       required
-                      placeholder="Wajib diisi nama lengkap & gelar"
-                      className={`w-full text-xs rounded-lg p-2 border ${
+                      placeholder="Ketik atau pilih nama & gelar"
+                      inputClassName={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.drafter.nama?.trim()
                           ? "border-rose-300 bg-rose-50/30"
                           : "border-slate-300 bg-white"
@@ -767,7 +797,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                         updateApproval("drafter", "jabatan", e.target.value)
                       }
                       required
-                      placeholder="Wajib diisi jabatan"
+                      placeholder="Terisi otomatis / ketik jabatan"
                       className={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.drafter.jabatan?.trim()
                           ? "border-rose-300 bg-rose-50/30"
@@ -792,15 +822,18 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                       Nama Lengkap & Gelar{" "}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <PegawaiNameAutocomplete
                       value={spo.metadata.creator.nama}
-                      onChange={(e) =>
-                        updateApproval("creator", "nama", e.target.value)
+                      selectedJabatan={spo.metadata.creator.jabatan}
+                      onChangeName={(val) =>
+                        updateApproval("creator", "nama", val)
+                      }
+                      onSelectEntry={(entry) =>
+                        updateApprovalPair("creator", entry.nama, entry.jabatan)
                       }
                       required
-                      placeholder="Wajib diisi nama lengkap & gelar"
-                      className={`w-full text-xs rounded-lg p-2 border ${
+                      placeholder="Ketik atau pilih nama & gelar"
+                      inputClassName={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.creator.nama?.trim()
                           ? "border-rose-300 bg-rose-50/30"
                           : "border-slate-300 bg-white"
@@ -818,7 +851,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                         updateApproval("creator", "jabatan", e.target.value)
                       }
                       required
-                      placeholder="Wajib diisi jabatan"
+                      placeholder="Terisi otomatis / ketik jabatan"
                       className={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.creator.jabatan?.trim()
                           ? "border-rose-300 bg-rose-50/30"
@@ -843,15 +876,22 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                       Nama Lengkap & Gelar{" "}
                       <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <PegawaiNameAutocomplete
                       value={spo.metadata.reviewer.nama}
-                      onChange={(e) =>
-                        updateApproval("reviewer", "nama", e.target.value)
+                      selectedJabatan={spo.metadata.reviewer.jabatan}
+                      onChangeName={(val) =>
+                        updateApproval("reviewer", "nama", val)
+                      }
+                      onSelectEntry={(entry) =>
+                        updateApprovalPair(
+                          "reviewer",
+                          entry.nama,
+                          entry.jabatan,
+                        )
                       }
                       required
-                      placeholder="Wajib diisi nama lengkap & gelar"
-                      className={`w-full text-xs rounded-lg p-2 border ${
+                      placeholder="Ketik atau pilih nama & gelar"
+                      inputClassName={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.reviewer.nama?.trim()
                           ? "border-rose-300 bg-rose-50/30"
                           : "border-slate-300 bg-white"
@@ -869,7 +909,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                         updateApproval("reviewer", "jabatan", e.target.value)
                       }
                       required
-                      placeholder="Wajib diisi jabatan"
+                      placeholder="Terisi otomatis / ketik jabatan"
                       className={`w-full text-xs rounded-lg p-2 border ${
                         !spo.metadata.reviewer.jabatan?.trim()
                           ? "border-rose-300 bg-rose-50/30"
@@ -1358,7 +1398,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                       onChange={(e) =>
                         handleProsedurChange(idx, "noProses", e.target.value)
                       }
-                      placeholder="5.1"
+                      placeholder="1"
                       className="w-full rounded border-slate-300 bg-white p-2 border font-mono font-bold"
                     />
                   </div>

@@ -130,6 +130,13 @@ export const LANE_PALETTES = [
   },
 ];
 
+export function getFlowchartCanvasWidth(laneCount: number): number {
+  const count = Math.max(1, laneCount);
+  if (count === 1) return 680;
+  if (count === 2) return 760;
+  return count * 340;
+}
+
 export const GENERIC_ACTOR_DEFAULTS = {
   admin: "Petugas Pelaksana Tindakan Medis",
   system: "Sistem Informasi SIMRS Terpadu",
@@ -146,6 +153,199 @@ function isGenericActorName(name?: string): boolean {
   );
 }
 
+const ACTOR_STOPWORDS = new Set([
+  "dan",
+  "atau",
+  "di",
+  "ke",
+  "dari",
+  "pada",
+  "oleh",
+  "untuk",
+  "dengan",
+  "yang",
+  "serta",
+  "unit",
+  "tim",
+  "petugas",
+  "staf",
+  "bagian",
+  "instalasi",
+  "ruang",
+  "pelaksana",
+]);
+
+const DISTINCT_ROLE_PATTERNS: { key: string; regex: RegExp }[] = [
+  { key: "dokter", regex: /\b(dokter|dpjp|spesialis|dr\.?)\b/i },
+  { key: "perawat", regex: /\b(perawat|ppja|ners)\b/i },
+  { key: "bidan", regex: /\bbidan\b/i },
+  { key: "apoteker", regex: /\b(apoteker|farmasi|ttk|asisten apoteker)\b/i },
+  {
+    key: "pasien",
+    regex: /\b(pasien|keluarga|pemohon|pengunjung|saksi|penemu)\b/i,
+  },
+  { key: "simrs", regex: /\b(simrs|sistem|rme|v-claim|vclaim|apm)\b/i },
+  { key: "kasir", regex: /\b(kasir|billing|pembayaran)\b/i },
+  { key: "coder", regex: /\b(coder|koder|casemix|verifikator)\b/i },
+  { key: "analis", regex: /\b(analis|laboratorium|lab)\b/i },
+  { key: "radiografer", regex: /\b(radiografer|radiologi)\b/i },
+  { key: "terapis", regex: /\b(terapis|fisioterapis|rehab)\b/i },
+  { key: "loket", regex: /\b(loket|pendaftaran|admisi|tpprj|tppgd)\b/i },
+  { key: "pramuhusada", regex: /\bpramuhusada\b/i },
+  { key: "rekam_medis", regex: /\brekam medis\b/i },
+  { key: "keuangan", regex: /\b(keuangan|akuntansi)\b/i },
+  { key: "manajer", regex: /\b(manajer|direktur|kepala|ka\.)\b/i },
+  { key: "teknisi", regex: /\b(teknisi|ipsrs|elektromedik)\b/i },
+  { key: "sanitasi", regex: /\b(sanitasi|kesling)\b/i },
+  { key: "gizi", regex: /\b(gizi|dietisien|tata boga)\b/i },
+  { key: "ppi", regex: /\b(ppi|k3|cssd)\b/i },
+];
+
+function cleanActorText(raw: string): string {
+  return (raw || "")
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function extractActorRoleKeys(text: string): Set<string> {
+  const keys = new Set<string>();
+  for (const r of DISTINCT_ROLE_PATTERNS) {
+    if (r.regex.test(text)) keys.add(r.key);
+  }
+  return keys;
+}
+
+function getMeaningfulActorTokens(text: string): string[] {
+  return cleanActorText(text)
+    .split(/[\s/,&-]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !ACTOR_STOPWORDS.has(t));
+}
+
+function findMatchingLaneIndex(
+  candidateRaw: string,
+  existingLanes: FlowLane[],
+): number {
+  const candNorm = cleanActorText(candidateRaw);
+  if (!candNorm) return -1;
+
+  const candSegments = candNorm
+    .split(/[\/,;]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 4);
+  const candRoles = extractActorRoleKeys(candNorm);
+  const candTokens = getMeaningfulActorTokens(candNorm);
+
+  for (let i = 0; i < existingLanes.length; i++) {
+    const laneNorm = cleanActorText(existingLanes[i].name);
+    if (!laneNorm) continue;
+
+    // 1. Exact normalized match
+    if (candNorm === laneNorm) return i;
+
+    // 2. Primary slash/comma segment match (e.g. "Petugas Loket Pendaftaran / Operator APM" vs "Petugas Loket Pendaftaran")
+    const laneSegments = laneNorm
+      .split(/[\/,;]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 4);
+    if (
+      candSegments.some((cs) => laneSegments.includes(cs)) &&
+      (candRoles.size === 0 ||
+        laneRolesSubsetEqual(candRoles, extractActorRoleKeys(laneNorm)))
+    ) {
+      return i;
+    }
+
+    // 3. Safe token subset match when role markers match (no extra distinct role introduced)
+    const laneRoles = extractActorRoleKeys(laneNorm);
+    const laneTokens = getMeaningfulActorTokens(laneNorm);
+    if (candTokens.length > 0 && laneTokens.length > 0) {
+      const rolesMatch =
+        candRoles.size === laneRoles.size &&
+        [...candRoles].every((r) => laneRoles.has(r));
+      if (rolesMatch) {
+        const candInLane = candTokens.every((t) => laneTokens.includes(t));
+        const laneInCand = laneTokens.every((t) => candTokens.includes(t));
+        if (candInLane || laneInCand) return i;
+      }
+    }
+  }
+
+  return -1;
+}
+
+function laneRolesSubsetEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size === b.size) return [...a].every((x) => b.has(x));
+  const smaller = a.size < b.size ? a : b;
+  const larger = a.size < b.size ? b : a;
+  return smaller.size > 0 && [...smaller].every((x) => larger.has(x));
+}
+
+function inferActorLabelWhenMissing(
+  proc: Partial<{ judulTahapan: string; langkah: string[]; pelaksana: string }>,
+  spo: Partial<SpoDocument>,
+  idx: number,
+): string {
+  const raw = (proc.pelaksana || "").trim();
+  if (raw && !/^petugas terkait$/i.test(raw)) {
+    return formatTahapanTitle(raw);
+  }
+  const combined =
+    `${proc.judulTahapan || ""} ${(proc.langkah || []).join(" ")}`.toLowerCase();
+  if (
+    /\b(pasien|keluarga)\b/.test(combined) &&
+    /^(pasien|keluarga)/i.test((proc.langkah?.[0] || "").trim())
+  ) {
+    return "Pasien dan Keluarga";
+  }
+  if (/\b(dokter|dpjp)\b/.test(combined)) return "Dokter DPJP";
+  if (/\bperawat\b/.test(combined)) return "Perawat Pelaksana";
+  if (/\b(apoteker|farmasi)\b/.test(combined)) return "Petugas Farmasi";
+  const tjUnits = Array.isArray(spo.tanggungJawabUnit)
+    ? spo.tanggungJawabUnit
+    : [];
+  if (tjUnits[idx]?.unit) return tjUnits[idx].unit.trim();
+  if (tjUnits[0]?.unit) return tjUnits[0].unit.trim();
+  return raw || "Petugas Pelaksana";
+}
+
+/**
+ * Extracts exact 1..N swimlane columns from D.1 spo.prosedur[].pelaksana
+ * so 1 actor = 1 column, 2 actors = 2 columns, 3 actors = 3 columns, etc.
+ */
+function buildDynamicLanesFromProsedur(spo: Partial<SpoDocument>): {
+  lanes: FlowLane[];
+  stageLaneIds: string[];
+} {
+  const prosedur = Array.isArray(spo.prosedur) ? spo.prosedur : [];
+  const lanes: FlowLane[] = [];
+  const stageLaneIds: string[] = [];
+
+  prosedur.forEach((proc, idx) => {
+    const actorLabel = inferActorLabelWhenMissing(proc, spo, idx);
+    const matchIdx = findMatchingLaneIndex(actorLabel, lanes);
+
+    if (matchIdx >= 0) {
+      stageLaneIds.push(lanes[matchIdx].id);
+    } else {
+      const laneIdx = lanes.length;
+      const palette = LANE_PALETTES[laneIdx % LANE_PALETTES.length];
+      const laneId = `actor-${laneIdx + 1}`;
+      lanes.push({
+        id: laneId,
+        name: actorLabel,
+        bgColor: palette.bgColor,
+        color: palette.color,
+      });
+      stageLaneIds.push(laneId);
+    }
+  });
+
+  return { lanes, stageLaneIds };
+}
+
 /**
  * Determine specific actor names without slashes ('/') based on Gemini aktorFlowchart,
  * SPO prosedur.pelaksana, tanggungJawabUnit, and title/domain context.
@@ -155,6 +355,17 @@ export function getDefaultActors(spo: Partial<SpoDocument>): {
   system: string;
   customer: string;
 } {
+  if (Array.isArray(spo.prosedur) && spo.prosedur.length > 0) {
+    const { lanes } = buildDynamicLanesFromProsedur(spo);
+    if (lanes.length > 0) {
+      return {
+        admin: lanes[0].name,
+        system: lanes[1]?.name || lanes[0].name,
+        customer: lanes[lanes.length - 1]?.name || lanes[0].name,
+      };
+    }
+  }
+
   // 1. Direct AI-generated actors when present and non-generic
   const aiActors = (spo as any).aktorFlowchart || spo.flowchartModel?.actors;
   if (
@@ -581,8 +792,12 @@ function buildProsedurNodeLabel(
   const formattedTitle = formatTahapanTitle(judulTahapan || "");
   const no = (noProses || "").trim();
   if (!no) return formattedTitle || "Tahapan Prosedur";
-  if (formattedTitle.startsWith(no)) return formattedTitle;
-  return `${no} ${formattedTitle}`.trim();
+  if (
+    formattedTitle.startsWith(`${no}.`) ||
+    formattedTitle.startsWith(`${no} `)
+  )
+    return formattedTitle;
+  return `${no}. ${formattedTitle}`.trim();
 }
 
 function detectNodeTypeFromLabel(
@@ -602,7 +817,12 @@ function detectNodeTypeFromLabel(
     lower.includes("sep") ||
     lower.includes("dokumen") ||
     lower.includes("penanda") ||
-    lower.includes("laporan")
+    lower.includes("stiker") ||
+    lower.includes("cap ") ||
+    lower.includes("mencetak") ||
+    lower.includes("bukti") ||
+    lower.includes("laporan") ||
+    lower.includes("resume")
   ) {
     return "document";
   }
@@ -611,8 +831,12 @@ function detectNodeTypeFromLabel(
     lower.includes("rme") ||
     lower.includes("database") ||
     lower.includes("bridging") ||
+    lower.includes("v-claim") ||
+    lower.includes("vclaim") ||
     lower.includes("sistem") ||
     lower.includes("registrasi") ||
+    lower.includes("menu ") ||
+    lower.includes("entri") ||
     lower.includes("input")
   ) {
     return "datastore";
@@ -631,24 +855,7 @@ function detectLaneFromText(
   const tahapan = (judulTahapanText || "").toLowerCase();
   const combinedStep = `${tahapan} ${(langkahText || "").toLowerCase()}`;
 
-  // 1. Direct match from pelaksana column first (source of truth for WHO performs the row)
-  if (
-    pelaksana.includes("simrs") ||
-    pelaksana.includes("sistem") ||
-    pelaksana.includes("operator") ||
-    pelaksana.includes("apm") ||
-    pelaksana.includes("paging") ||
-    pelaksana.includes("sentral") ||
-    pelaksana.includes("bridging") ||
-    pelaksana.includes("v-claim") ||
-    pelaksana.includes("vclaim") ||
-    pelaksana.includes("rme") ||
-    pelaksana.includes("lis") ||
-    pelaksana.includes("ris") ||
-    pelaksana.includes("pacs")
-  ) {
-    return "system";
-  }
+  // 1. Check explicit customer/patient actor in pelaksana
   if (
     pelaksana.includes("pasien") ||
     pelaksana.includes("keluarga") ||
@@ -661,6 +868,43 @@ function detectLaneFromText(
     pelaksana.includes("unit pengirim")
   ) {
     return "customer";
+  }
+
+  // 2. Human staff in pelaksana takes priority over mixed tags like "Petugas Loket / Operator APM"
+  const hasHumanStaff =
+    pelaksana.includes("dokter") ||
+    pelaksana.includes("dpjp") ||
+    pelaksana.includes("perawat") ||
+    pelaksana.includes("apoteker") ||
+    pelaksana.includes("ttk") ||
+    pelaksana.includes("analis") ||
+    pelaksana.includes("radiografer") ||
+    pelaksana.includes("bidan") ||
+    pelaksana.includes("terapis") ||
+    pelaksana.includes("petugas") ||
+    pelaksana.includes("coder") ||
+    pelaksana.includes("verifikator") ||
+    pelaksana.includes("teknisi") ||
+    pelaksana.includes("ahli gizi") ||
+    pelaksana.includes("tim ");
+
+  if (
+    !hasHumanStaff &&
+    (pelaksana.includes("simrs") ||
+      pelaksana.includes("sistem") ||
+      pelaksana.includes("operator") ||
+      pelaksana.includes("apm") ||
+      pelaksana.includes("paging") ||
+      pelaksana.includes("sentral") ||
+      pelaksana.includes("bridging") ||
+      pelaksana.includes("v-claim") ||
+      pelaksana.includes("vclaim") ||
+      pelaksana.includes("rme") ||
+      pelaksana.includes("lis") ||
+      pelaksana.includes("ris") ||
+      pelaksana.includes("pacs"))
+  ) {
+    return "system";
   }
 
   // If stage title itself clearly centers on digital SIMRS/RME/bridging system workflow
@@ -686,27 +930,11 @@ function detectLaneFromText(
     return "system";
   }
 
-  if (
-    pelaksana.includes("dokter") ||
-    pelaksana.includes("dpjp") ||
-    pelaksana.includes("perawat") ||
-    pelaksana.includes("apoteker") ||
-    pelaksana.includes("ttk") ||
-    pelaksana.includes("analis") ||
-    pelaksana.includes("radiografer") ||
-    pelaksana.includes("bidan") ||
-    pelaksana.includes("terapis") ||
-    pelaksana.includes("petugas") ||
-    pelaksana.includes("coder") ||
-    pelaksana.includes("verifikator") ||
-    pelaksana.includes("teknisi") ||
-    pelaksana.includes("ahli gizi") ||
-    pelaksana.includes("tim ")
-  ) {
+  if (hasHumanStaff) {
     return "admin";
   }
 
-  // 2. Compare against dynamic actor lane names when pelaksana uses custom phrasing
+  // 3. Compare against dynamic actor lane names when pelaksana uses custom phrasing
   if (actors) {
     const scoreOverlap = (laneLabel: string) => {
       const tokens = laneLabel
@@ -737,7 +965,7 @@ function detectLaneFromText(
     if (adminScore > 0) return "admin";
   }
 
-  // 3. Fallback cues from judulTahapan / langkah when pelaksana is empty/generic
+  // 4. Fallback cues from judulTahapan / langkah when pelaksana is empty/generic
   if (
     combinedStep.includes("simrs") ||
     combinedStep.includes("rme") ||
@@ -834,46 +1062,24 @@ function findAlignedDecisionForStage(
 export function buildFlowchartModelFromSpo(
   spo: Partial<SpoDocument>,
 ): FlowchartModel {
-  const actors = getDefaultActors(spo);
-  const existingLanes = spo.flowchartModel?.lanes;
-  const lanes =
-    existingLanes && existingLanes.length > 0
-      ? existingLanes.map((l) => {
-          if (l.id === "admin" && isGenericActorName(l.name))
-            return { ...l, name: actors.admin };
-          if (l.id === "system" && isGenericActorName(l.name))
-            return { ...l, name: actors.system };
-          if (l.id === "customer" && isGenericActorName(l.name))
-            return { ...l, name: actors.customer };
-          return l;
-        })
-      : getModelLanes({ actors, nodes: [] });
-
-  const firstAdminLane =
-    lanes.find((l) => l.id === "admin")?.id || lanes[0]?.id || "admin";
-  const firstSysLane =
-    lanes.find((l) => l.id === "system")?.id ||
-    lanes[Math.min(1, lanes.length - 1)]?.id ||
-    firstAdminLane;
-  const firstCustLane =
-    lanes.find((l) => l.id === "customer")?.id ||
-    lanes[lanes.length - 1]?.id ||
-    firstAdminLane;
-
-  const mapLaneKey = (key: "admin" | "system" | "customer") => {
-    if (key === "system") return firstSysLane;
-    if (key === "customer") return firstCustLane;
-    return firstAdminLane;
-  };
-
   const nodes: FlowNode[] = [];
   const connections: FlowConnection[] = [];
 
-  const leftMostLane = lanes[0]?.id || firstAdminLane;
-  const rightMostLane = lanes[lanes.length - 1]?.id || firstCustLane;
-
-  // Primary 1-to-1 Sync from D.1 spo.prosedur whenever prosedur stages exist
+  // Primary 1-to-1 Sync from D.1 spo.prosedur (exact 1..N actor columns + 1 node per stage + aligned decision nodes)
   if (Array.isArray(spo.prosedur) && spo.prosedur.length > 0) {
+    const { lanes, stageLaneIds } = buildDynamicLanesFromProsedur(spo);
+    const actors: FlowchartModel["actors"] = {
+      admin: lanes[0]?.name || "Pelaksana Utama",
+      system: lanes[1]?.name || lanes[0]?.name || "Pelaksana Utama",
+      customer:
+        lanes[lanes.length - 1]?.name || lanes[0]?.name || "Pelaksana Utama",
+    };
+    lanes.forEach((l) => {
+      actors[l.id] = l.name;
+    });
+
+    const leftMostLane = lanes[0]?.id || "actor-1";
+
     nodes.push({
       id: "node-start",
       lane: leftMostLane,
@@ -885,26 +1091,19 @@ export function buildFlowchartModelFromSpo(
     let decisionCount = 0;
 
     spo.prosedur.forEach((proc, idx) => {
+      const stageNo = (proc.noProses || String(idx + 1)).trim();
+      const stageLaneId = stageLaneIds[idx] || leftMostLane;
+      const stageNodeId = `node-proc-${idx + 1}`;
       const detectedType = detectNodeTypeFromLabel(
         proc.judulTahapan,
         idx === 0 ? "document" : "process",
       );
-      const langkahJoined = Array.isArray(proc.langkah)
-        ? proc.langkah.join(" ")
-        : String(proc.langkah || "");
-      const laneKey = detectLaneFromText(
-        proc.pelaksana || "",
-        proc.judulTahapan || "",
-        actors,
-        "admin",
-        langkahJoined,
-      );
-      const nodeId = `node-proc-${idx + 1}`;
+
       nodes.push({
-        id: nodeId,
-        lane: mapLaneKey(laneKey),
+        id: stageNodeId,
+        lane: stageLaneId,
         type: detectedType,
-        label: buildProsedurNodeLabel(proc.noProses, proc.judulTahapan),
+        label: buildProsedurNodeLabel(stageNo, proc.judulTahapan),
       });
 
       // Insert aligned decision node right after conditional/verification stages (max 2 for clean readability)
@@ -920,17 +1119,21 @@ export function buildFlowchartModelFromSpo(
           decisionCount++;
           nodes.push({
             id: `node-dec-${idx + 1}`,
-            lane: firstAdminLane,
+            lane: stageLaneId,
             type: "decision",
             label: decisionLabel,
+            fontSize: 9.5,
+            // Track stage start for loop-back reference via temporary property handled below
+            subLabel: stageNodeId,
           });
         }
       }
     });
 
+    // Start in left lane -> End also in left lane as requested
     nodes.push({
       id: "node-end",
-      lane: rightMostLane,
+      lane: leftMostLane,
       type: "end",
       label: "Selesai Prosedur",
     });
@@ -949,28 +1152,38 @@ export function buildFlowchartModelFromSpo(
           sourceHandle: "bottom",
           targetHandle: "top",
         });
-        if (i > 1) {
-          const prevProc = nodes[i - 1];
-          curr.targetNoId = prevProc.id;
+        const loopBackId =
+          curr.subLabel && nodes.some((n) => n.id === curr.subLabel)
+            ? curr.subLabel
+            : i > 1
+              ? nodes[i - 1].id
+              : undefined;
+        curr.subLabel = undefined;
+        if (loopBackId) {
+          const decLaneIdx = lanes.findIndex((l) => l.id === curr.lane);
+          const routeOnLeft =
+            lanes.length > 1 && decLaneIdx === lanes.length - 1;
+          curr.targetNoId = loopBackId;
           curr.labelNo = "Tidak";
           connections.push({
-            id: `conn-${curr.id}-${prevProc.id}-no`,
+            id: `conn-${curr.id}-${loopBackId}-no`,
             sourceId: curr.id,
-            targetId: prevProc.id,
+            targetId: loopBackId,
             label: "Tidak",
-            sourceHandle: "right",
-            targetHandle: "right",
-            segmentOffset: 25,
+            sourceHandle: routeOnLeft ? "left" : "right",
+            targetHandle: routeOnLeft ? "left" : "right",
+            segmentOffset: routeOnLeft ? 24 : 28,
             dashed: true,
           });
         }
       } else {
+        curr.subLabel = undefined;
         curr.nextTargetId = next.id;
         connections.push({
           id: `conn-${curr.id}-${next.id}`,
           sourceId: curr.id,
           targetId: next.id,
-          label: i === 0 ? "Mulai" : "Lanjut",
+          label: i === 0 ? "Mulai" : "",
           sourceHandle: "bottom",
           targetHandle: "top",
         });
@@ -988,6 +1201,31 @@ export function buildFlowchartModelFromSpo(
     );
   }
 
+  const actors = getDefaultActors(spo);
+  const existingLanes = spo.flowchartModel?.lanes;
+  const lanes =
+    existingLanes && existingLanes.length > 0
+      ? existingLanes
+      : getModelLanes({ actors, nodes: [] });
+
+  const firstAdminLane =
+    lanes.find((l) => l.id === "admin")?.id || lanes[0]?.id || "admin";
+  const firstSysLane =
+    lanes.find((l) => l.id === "system")?.id ||
+    lanes[Math.min(1, lanes.length - 1)]?.id ||
+    firstAdminLane;
+  const firstCustLane =
+    lanes.find((l) => l.id === "customer")?.id ||
+    lanes[lanes.length - 1]?.id ||
+    firstAdminLane;
+
+  const mapLaneKey = (key: "admin" | "system" | "customer") => {
+    if (key === "system") return firstSysLane;
+    if (key === "customer") return firstCustLane;
+    return firstAdminLane;
+  };
+  const leftMostLane = lanes[0]?.id || firstAdminLane;
+
   // Fallback when prosedur is empty but alurFlowchart exists
   if (spo.alurFlowchart && spo.alurFlowchart.length >= 3) {
     const rawAlur = spo.alurFlowchart;
@@ -1000,29 +1238,23 @@ export function buildFlowchartModelFromSpo(
       else type = detectNodeTypeFromLabel(item.label, "process");
 
       const defaultLaneHint =
-        idx === 0
+        idx === 0 || idx === rawAlur.length - 1
           ? "admin"
-          : idx === rawAlur.length - 1
-            ? "customer"
-            : type === "datastore"
-              ? "system"
-              : "admin";
+          : type === "datastore"
+            ? "system"
+            : "admin";
 
       const laneKey =
-        idx === 0
+        idx === 0 || idx === rawAlur.length - 1
           ? "admin"
-          : idx === rawAlur.length - 1
-            ? "customer"
-            : detectLaneFromText("", item.label, actors, defaultLaneHint);
+          : detectLaneFromText("", item.label, actors, defaultLaneHint);
 
       nodes.push({
         id,
         lane:
-          idx === 0
+          idx === 0 || idx === rawAlur.length - 1
             ? leftMostLane
-            : idx === rawAlur.length - 1
-              ? rightMostLane
-              : mapLaneKey(laneKey),
+            : mapLaneKey(laneKey),
         type,
         label: item.label,
       });
@@ -1066,7 +1298,7 @@ export function buildFlowchartModelFromSpo(
           id: `conn-${curr.id}-${next.id}`,
           sourceId: curr.id,
           targetId: next.id,
-          label: i === 0 ? "Mulai" : "Lanjut",
+          label: i === 0 ? "Mulai" : "",
           sourceHandle: "bottom",
           targetHandle: "top",
         });
@@ -1084,83 +1316,15 @@ export function buildFlowchartModelFromSpo(
     );
   }
 
-  // Blank fallback when SPO has not yet been generated (flows Left -> Middle -> Right)
-  const defaultNodes: FlowNode[] = [
-    {
-      id: "node-start",
-      lane: leftMostLane,
-      type: "terminator",
-      label: "Mulai Prosedur",
-      nextTargetId: "node-req",
-      arrowLabel: "Mulai",
-    },
-    {
-      id: "node-req",
-      lane: leftMostLane,
-      type: "document",
-      label: "Penerimaan Berkas & Permintaan Layanan",
-      nextTargetId: "node-sys-reg",
-      arrowLabel: "Kirim Data",
-    },
-    {
-      id: "node-sys-reg",
-      lane: firstSysLane,
-      type: "datastore",
-      label: "Registrasi & Validasi Otomatis SIMRS",
-      nextTargetId: "node-dec-eligibility",
-      arrowLabel: "Verifikasi",
-    },
-    {
-      id: "node-dec-eligibility",
-      lane: leftMostLane,
-      type: "decision",
-      label: "Apakah Berkas & Syarat Penjaminan Valid?",
-      targetYesId: "node-action-main",
-      labelYes: "Ya",
-      targetNoId: "node-fix-doc",
-      labelNo: "Tidak",
-    },
-    {
-      id: "node-fix-doc",
-      lane: rightMostLane,
-      type: "process",
-      label: "Lengkapi Berkas / Klarifikasi Unit Asal",
-      nextTargetId: "node-sys-reg",
-      arrowLabel: "Kirim Ulang",
-    },
-    {
-      id: "node-action-main",
-      lane: leftMostLane,
-      type: "process",
-      label: "Pelaksanaan Tindakan Utama Medis",
-      nextTargetId: "node-sys-rme",
-      arrowLabel: "Dokumentasi",
-    },
-    {
-      id: "node-sys-rme",
-      lane: firstSysLane,
-      type: "document",
-      label: "Dokumentasi RME & Verifikasi Akhir",
-      nextTargetId: "node-end",
-      arrowLabel: "Selesai",
-    },
-    {
-      id: "node-end",
-      lane: rightMostLane,
-      type: "end",
-      label: "Selesai Prosedur",
-    },
-  ];
-
-  return autoLayoutFlowchart(
-    {
-      actors,
-      lanes,
-      nodes: defaultNodes,
-      connections: buildConnectionsFromNodes(defaultNodes),
-    },
-    true,
-  );
+  // Empty diagram when SPO has not yet been generated (no dummy boxes or arrows)
+  return {
+    actors,
+    lanes,
+    nodes: [],
+    connections: [],
+    canvasHeight: 620,
+    canvasWidth: getFlowchartCanvasWidth(lanes.length),
+  };
 }
 
 /**
@@ -1185,6 +1349,16 @@ export function generateDefaultFlowchartModel(
 export function getModelLanes(model: Partial<FlowchartModel>): FlowLane[] {
   if (model.lanes && model.lanes.length > 0) {
     return model.lanes;
+  }
+  if (!model.nodes || model.nodes.length === 0) {
+    return [
+      {
+        id: "actor-1",
+        name: model.actors?.admin || "Pelaksana Utama",
+        bgColor: LANE_PALETTES[0].bgColor,
+        color: LANE_PALETTES[0].color,
+      },
+    ];
   }
   const actors = model.actors || {
     admin: "Petugas Pelaksana Tindakan Medis",
@@ -1213,8 +1387,28 @@ export function getModelLanes(model: Partial<FlowchartModel>): FlowLane[] {
   ];
 }
 
+function computeWrappedLines(text: string, maxChars: number): string[] {
+  const words = (text || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+  const lines: string[] = [];
+  let current = "";
+  for (const w of words) {
+    if (current.length === 0) {
+      current = w;
+    } else if (current.length + 1 + w.length <= maxChars) {
+      current += ` ${w}`;
+    } else {
+      lines.push(current);
+      current = w;
+    }
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 /**
- * Automatically computes width & height so long titles NEVER get cut off
+ * Automatically computes width & height so long titles & detailed steps NEVER get cut off
+ * and fit neatly inside each 340px swimlane column.
  */
 export function calculateAutoNodeDimensions(node: FlowNode): {
   width: number;
@@ -1225,12 +1419,12 @@ export function calculateAutoNodeDimensions(node: FlowNode): {
     node.type === "document" ||
     node.type === "datastore"
       ? 10
-      : 11;
+      : 10.5;
   const fontSize = node.fontSize || defaultFontSize;
   const labelText = node.label || "";
   const labelLen = labelText.length;
 
-  let baseW = 190;
+  let baseW = 240;
   let baseH = 64;
 
   if (
@@ -1238,33 +1432,53 @@ export function calculateAutoNodeDimensions(node: FlowNode): {
     node.type === "end" ||
     node.type === "terminator"
   ) {
-    const charsPerLine = Math.max(12, Math.floor(220 / (fontSize * 0.95)));
-    const lines = Math.max(1, Math.ceil(labelLen / charsPerLine));
-    baseW = Math.max(
-      160,
-      Math.min(340, Math.max(150, Math.ceil(labelLen * 2.3))),
+    baseW = Math.max(175, Math.min(250, 145 + Math.ceil(labelLen * 1.9)));
+    const charsPerLine = Math.max(
+      14,
+      Math.floor((baseW - 34) / (fontSize * 0.68)),
     );
-    baseH = Math.max(52, 32 + lines * (fontSize * 1.5));
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(52, 26 + lines * (fontSize * 1.55));
   } else if (node.type === "decision" || node.type === "gateway") {
-    const charsPerLine = Math.max(10, Math.floor(180 / (fontSize * 1.05)));
-    const lines = Math.max(1, Math.ceil(labelLen / charsPerLine));
-    baseW = Math.max(180, Math.min(360, 155 + Math.ceil(labelLen * 2.1)));
-    baseH = Math.max(88, 56 + lines * (fontSize * 1.6));
+    baseW = Math.max(210, Math.min(280, 175 + Math.ceil(labelLen * 1.4)));
+    const charsPerLine = Math.max(
+      12,
+      Math.floor((baseW - 74) / (fontSize * 0.68)),
+    );
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(92, 52 + lines * (fontSize * 1.62));
   } else if (node.type === "document") {
-    const charsPerLine = Math.max(14, Math.floor(220 / (fontSize * 0.95)));
-    const lines = Math.max(1, Math.ceil(labelLen / charsPerLine));
-    baseW = Math.max(180, Math.min(360, 170 + Math.ceil(labelLen * 1.5)));
-    baseH = Math.max(66, 42 + lines * (fontSize * 1.4));
+    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    const charsPerLine = Math.max(
+      20,
+      Math.floor((baseW - 34) / (fontSize * 0.65)),
+    );
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(68, 42 + lines * (fontSize * 1.58));
   } else if (node.type === "datastore" || node.type === "data") {
-    const charsPerLine = Math.max(14, Math.floor(220 / (fontSize * 0.95)));
-    const lines = Math.max(1, Math.ceil(labelLen / charsPerLine));
-    baseW = Math.max(180, Math.min(360, 170 + Math.ceil(labelLen * 1.5)));
-    baseH = Math.max(66, 42 + lines * (fontSize * 1.4));
+    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    const charsPerLine = Math.max(
+      20,
+      Math.floor((baseW - 34) / (fontSize * 0.65)),
+    );
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(68, 42 + lines * (fontSize * 1.58));
+  } else if (node.type === "subprocess") {
+    baseW = Math.max(230, Math.min(296, 190 + Math.ceil(labelLen * 0.95)));
+    const charsPerLine = Math.max(
+      20,
+      Math.floor((baseW - 44) / (fontSize * 0.66)),
+    );
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(56, 26 + lines * (fontSize * 1.56));
   } else {
-    const charsPerLine = Math.max(14, Math.floor(230 / (fontSize * 0.95)));
-    const lines = Math.max(1, Math.ceil(labelLen / charsPerLine));
-    baseW = Math.max(180, Math.min(380, 170 + Math.ceil(labelLen * 1.35)));
-    baseH = Math.max(58, 36 + lines * (fontSize * 1.4));
+    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    const charsPerLine = Math.max(
+      22,
+      Math.floor((baseW - 28) / (fontSize * 0.64)),
+    );
+    const lines = computeWrappedLines(labelText, charsPerLine).length;
+    baseH = Math.max(58, 28 + lines * (fontSize * 1.56));
   }
 
   return {
@@ -1388,9 +1602,21 @@ export function autoLayoutFlowchart(
 ): FlowchartModel {
   const lanes = getModelLanes(model);
   const laneCount = Math.max(1, lanes.length);
-  const canvasWidth = Math.max(960, laneCount * 320);
-  const startY = 64;
-  const verticalGap = 52;
+  const canvasWidth = getFlowchartCanvasWidth(laneCount);
+
+  if (!Array.isArray(model.nodes) || model.nodes.length === 0) {
+    return {
+      ...model,
+      lanes,
+      nodes: [],
+      connections: [],
+      canvasHeight: 620,
+      canvasWidth,
+    };
+  }
+
+  const startY = 62;
+  const verticalGap = 36;
 
   let currentY = startY;
 
@@ -1430,7 +1656,7 @@ export function autoLayoutFlowchart(
 
   const maxY = Math.max(
     ...updatedNodes.map((n) => (n.y || 0) + (n.height || 74)),
-    760,
+    680,
   );
 
   return {
@@ -1438,7 +1664,7 @@ export function autoLayoutFlowchart(
     lanes,
     nodes: updatedNodes,
     connections,
-    canvasHeight: Math.max(maxY + 90, 820),
+    canvasHeight: Math.max(maxY + 80, 720),
     canvasWidth,
   };
 }
@@ -1669,43 +1895,31 @@ function escapeXml(str: string): string {
 }
 
 function wrapLabelLines(text: string, maxChars: number): string[] {
-  const words = (text || "").trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return [""];
-  const lines: string[] = [];
-  let current = "";
-  for (const w of words) {
-    if (current.length === 0) {
-      current = w;
-    } else if (current.length + 1 + w.length <= maxChars) {
-      current += ` ${w}`;
-    } else {
-      lines.push(current);
-      current = w;
-    }
-  }
-  if (current) lines.push(current);
-  return lines.slice(0, 4);
+  return computeWrappedLines(text, maxChars).slice(0, 10);
 }
 
 /**
- * Generates a pure-SVG string (no foreignObject!) so HTML5 Canvas can rasterize
- * the flowchart cleanly for Word (.docx) export without browser security tainting.
+ * Generates a pure-SVG string (no foreignObject!) from any FlowchartModel
+ * so HTML5 Canvas can rasterize per-stage or standalone flowcharts cleanly for Word (.docx) export.
  */
-export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
+export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
   svg: string;
   width: number;
   height: number;
+  model: FlowchartModel;
 } {
-  const model = autoLayoutFlowchart(generateDefaultFlowchartModel(spo));
+  const model = autoLayoutFlowchart(rawModel);
   const lanes = getModelLanes(model);
   const laneCount = Math.max(1, lanes.length);
-  const width = Math.max(960, laneCount * 320);
+  const width = getFlowchartCanvasWidth(laneCount);
   const laneWidth = width / laneCount;
   const diagramHeight =
-    Math.max(
-      ...model.nodes.map((n) => (n.y || 0) + (n.height || 74)),
-      model.canvasHeight || 760,
-    ) + 60;
+    model.nodes.length > 0
+      ? Math.max(
+          ...model.nodes.map((n) => (n.y || 0) + (n.height || 74)),
+          model.canvasHeight || 720,
+        ) + 50
+      : 620;
   const height = diagramHeight;
   const connections = model.connections || [];
 
@@ -1780,7 +1994,7 @@ export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
 
   // Nodes
   model.nodes.forEach((node) => {
-    const w = node.width || 180;
+    const w = node.width || 220;
     const h = node.height || 74;
     const x = node.x || 0;
     const y = node.y || 0;
@@ -1790,39 +2004,39 @@ export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
       node.type === "document" ||
       node.type === "datastore"
         ? 10
-        : 11);
+        : 10.5);
     const pxFont = Math.round(fs * 1.25);
     const cx = x + w / 2;
     const cy = y + h / 2;
     let textColor = "#0f172a";
     let fontWeight = "700";
-    let maxChars = 22;
+    let maxChars = Math.max(22, Math.floor((w - 28) / (pxFont * 0.54)));
 
     if (node.type === "start" || node.type === "terminator") {
       parts.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>`,
       );
       textColor = "#064e3b";
-      maxChars = 18;
+      maxChars = Math.max(16, Math.floor((w - 34) / (pxFont * 0.56)));
     } else if (node.type === "end") {
       parts.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#fff1f2" stroke="#0f172a" stroke-width="3.8"/>`,
       );
       textColor = "#4c0519";
       fontWeight = "900";
-      maxChars = 18;
+      maxChars = Math.max(16, Math.floor((w - 34) / (pxFont * 0.56)));
     } else if (node.type === "decision" || node.type === "gateway") {
       parts.push(
         `<polygon points="${cx},${y + 3} ${x + w - 3},${cy} ${cx},${y + h - 3} ${x + 3},${cy}" fill="#fffbeb" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>`,
       );
       textColor = "#451a03";
-      maxChars = 16;
+      maxChars = Math.max(14, Math.floor((w - 72) / (pxFont * 0.58)));
     } else if (node.type === "document") {
       parts.push(
         `<path d="M ${x + 2} ${y + 2} L ${x + w - 2} ${y + 2} L ${x + w - 2} ${y + h - 12} Q ${x + w * 0.75} ${y + h - 20} ${x + w * 0.5} ${y + h - 12} T ${x + 2} ${y + h - 12} Z" fill="#faf5ff" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>`,
       );
       textColor = "#3b0764";
-      maxChars = 20;
+      maxChars = Math.max(20, Math.floor((w - 32) / (pxFont * 0.55)));
     } else if (node.type === "datastore" || node.type === "data") {
       parts.push(
         `<path d="M ${x + 3} ${y + 14} C ${x + 3} ${y + 6}, ${x + w - 3} ${y + 6}, ${x + w - 3} ${y + 14} L ${x + w - 3} ${y + h - 14} C ${x + w - 3} ${y + h - 6}, ${x + 3} ${y + h - 6}, ${x + 3} ${y + h - 14} Z" fill="#f0f9ff" stroke="#0284c7" stroke-width="2.5"/>`,
@@ -1831,19 +2045,37 @@ export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
         `<path d="M ${x + 3} ${y + 14} C ${x + 3} ${y + 22}, ${x + w - 3} ${y + 22}, ${x + w - 3} ${y + 14}" fill="none" stroke="#0284c7" stroke-width="2.5"/>`,
       );
       textColor = "#082f49";
-      maxChars = 20;
+      maxChars = Math.max(20, Math.floor((w - 32) / (pxFont * 0.55)));
+    } else if (node.type === "subprocess") {
+      parts.push(
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ry="12" fill="#eef2ff" stroke="#4338ca" stroke-width="2.2"/>`,
+      );
+      parts.push(
+        `<line x1="${x + 10}" y1="${y + 4}" x2="${x + 10}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
+      );
+      parts.push(
+        `<line x1="${x + w - 10}" y1="${y + 4}" x2="${x + w - 10}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
+      );
+      textColor = "#1e1b4b";
+      maxChars = Math.max(20, Math.floor((w - 42) / (pxFont * 0.55)));
     } else {
       parts.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ry="12" fill="#ffffff" stroke="#334155" stroke-width="2.2"/>`,
       );
       textColor = "#0f172a";
-      maxChars = 22;
+      maxChars = Math.max(22, Math.floor((w - 28) / (pxFont * 0.54)));
     }
 
     const lines = wrapLabelLines(node.label, maxChars);
-    const lineHeight = pxFont + 3;
+    const lineHeight = pxFont + 4;
     const totalTextHeight = lines.length * lineHeight;
-    const startTextY = cy - totalTextHeight / 2 + pxFont * 0.85;
+    const verticalCenter =
+      node.type === "document"
+        ? cy - 4
+        : node.type === "datastore" || node.type === "data"
+          ? cy + 3
+          : cy;
+    const startTextY = verticalCenter - totalTextHeight / 2 + pxFont * 0.85;
     lines.forEach((line, lIdx) => {
       parts.push(
         `<text x="${cx}" y="${startTextY + lIdx * lineHeight}" text-anchor="middle" fill="${textColor}" font-size="${pxFont}" font-weight="${fontWeight}">${escapeXml(line)}</text>`,
@@ -1857,5 +2089,18 @@ export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
   );
 
   parts.push(`</svg>`);
-  return { svg: parts.join(""), width, height };
+  return { svg: parts.join(""), width, height, model };
+}
+
+/**
+ * Generates a pure-SVG string (no foreignObject!) so HTML5 Canvas can rasterize
+ * the flowchart cleanly for Word (.docx) export without browser security tainting.
+ */
+export function buildFlowchartSvgMarkup(spo: Partial<SpoDocument>): {
+  svg: string;
+  width: number;
+  height: number;
+  model: FlowchartModel;
+} {
+  return buildFlowchartSvgMarkupForModel(generateDefaultFlowchartModel(spo));
 }

@@ -62,6 +62,7 @@ import {
   LANE_PALETTES,
   calculateAutoNodeDimensions,
   SYMBOL_DEFINITIONS,
+  getFlowchartCanvasWidth,
 } from "../utils/flowchartHelper";
 import { FlowchartNodeShape } from "./FlowchartNodeShape";
 import { getInstitutionBranding } from "../utils/institutionBranding";
@@ -262,7 +263,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   }, [flowchartModel]);
 
   const canvasWidth = useMemo(() => {
-    return Math.max(960, lanes.length * 320);
+    return getFlowchartCanvasWidth(lanes.length);
   }, [lanes.length]);
 
   const showToast = useCallback((msg: string) => {
@@ -397,7 +398,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const targetLane = lanes.find((l) => l.id === laneId);
     const remainingLanes = lanes.filter((l) => l.id !== laneId);
     const fallbackLaneId = remainingLanes[0].id;
-    const newCanvasWidth = Math.max(960, remainingLanes.length * 320);
+    const newCanvasWidth = getFlowchartCanvasWidth(remainingLanes.length);
     const fallbackCenter = getLaneXCenter(
       fallbackLaneId,
       remainingLanes,
@@ -742,10 +743,6 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
 
   const handleDeleteNode = useCallback(
     (nodeId: string) => {
-      if (nodes.length <= 2) {
-        showToast("Diagram alur minimal harus memiliki 2 simbol.");
-        return;
-      }
       const updatedNodes = nodes
         .filter((n) => n.id !== nodeId)
         .map((n) => ({
@@ -1600,10 +1597,12 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     connections.find((c) => c.id === selectedConnectionId) || null;
 
   const canvasHeight =
-    Math.max(
-      ...nodes.map((n) => (n.y || 0) + (n.height || 70)),
-      flowchartModel.canvasHeight || 780,
-    ) + 120;
+    nodes.length > 0
+      ? Math.max(
+          ...nodes.map((n) => (n.y || 0) + (n.height || 70)),
+          flowchartModel.canvasHeight || 720,
+        ) + 120
+      : 620;
 
   const scale = zoomLevel / 100;
   const draggedNodeLane = draggingNodeId
@@ -2452,6 +2451,23 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                     </g>
                   )}
                 </svg>
+
+                {/* EMPTY CANVAS OVERLAY BEFORE GENERATE SPO */}
+                {nodes.length === 0 && (
+                  <div className="no-print pointer-events-none absolute inset-0 pt-10 flex items-center justify-center z-20 px-6">
+                    <div className="max-w-md text-center bg-white/90 backdrop-blur-xs border border-dashed border-slate-300 rounded-xl px-6 py-5 shadow-xs">
+                      <GitBranch className="w-7 h-7 text-slate-400 mx-auto mb-2" />
+                      <div className="text-sm font-bold text-slate-700">
+                        Diagram Alur Masih Kosong
+                      </div>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                        Klik tombol <strong>Generate SPO Baru</strong> untuk
+                        menyusun diagram alur otomatis sesuai tahapan prosedur,
+                        atau tarik simbol dari panel Stensil.
+                      </p>
+                    </div>
+                  </div>
+                )}
 
                 {/* NODE ELEMENTS LAYER */}
                 {nodes.map((node) => {

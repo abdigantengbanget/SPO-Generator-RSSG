@@ -5,6 +5,7 @@ import {
   autoLayoutFlowchart,
   getModelLanes,
   computeConnectionGeometry,
+  getFlowchartCanvasWidth,
 } from "../utils/flowchartHelper";
 import { ExternalLink, GitBranch } from "lucide-react";
 
@@ -16,13 +17,6 @@ interface SpoFlowchartDocumentEmbedProps {
 export const SpoFlowchartDocumentEmbed: React.FC<
   SpoFlowchartDocumentEmbedProps
 > = ({ spo, onSwitchToFlowchart }) => {
-  const isBlankTemplate =
-    !spo.judulSpo?.trim() &&
-    (!Array.isArray(spo.prosedur) || spo.prosedur.length === 0) &&
-    (!spo.flowchartModel ||
-      !Array.isArray(spo.flowchartModel.nodes) ||
-      spo.flowchartModel.nodes.length === 0);
-
   const flowchartModel: FlowchartModel = useMemo(() => {
     const raw = generateDefaultFlowchartModel(spo);
     return autoLayoutFlowchart(raw);
@@ -33,15 +27,18 @@ export const SpoFlowchartDocumentEmbed: React.FC<
   }, [flowchartModel]);
 
   const { nodes, connections = [] } = flowchartModel;
+  const isEmptyDiagram = nodes.length === 0;
 
   const laneCount = Math.max(1, lanes.length);
-  const canvasWidth = Math.max(960, laneCount * 320);
+  const canvasWidth = getFlowchartCanvasWidth(laneCount);
   const laneWidth = canvasWidth / laneCount;
   const canvasHeight =
-    Math.max(
-      ...nodes.map((n) => (n.y || 0) + (n.height || 74)),
-      flowchartModel.canvasHeight || 760,
-    ) + 60;
+    nodes.length > 0
+      ? Math.max(
+          ...nodes.map((n) => (n.y || 0) + (n.height || 74)),
+          flowchartModel.canvasHeight || 720,
+        ) + 50
+      : 620;
 
   return (
     <div className="mt-6">
@@ -64,12 +61,12 @@ export const SpoFlowchartDocumentEmbed: React.FC<
         )}
       </div>
 
-      {isBlankTemplate ? (
+      {isEmptyDiagram ? (
         <div className="p-5 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 text-center space-y-2">
           <p className="text-slate-500 text-[11pt] italic">
-            [Diagram Alur Pelayanan (Flowchart BPMN) akan otomatis ter-generate
-            selaras dengan tabel Prosedur D.1 setelah Anda klik &ldquo;Generate
-            SPO Baru&rdquo;]
+            [Diagram Alur Pelayanan (Flowchart BPMN) masih kosong. Klik
+            &ldquo;Generate SPO Baru&rdquo; untuk menyusun diagram alur selaras
+            dengan tabel Prosedur D.1]
           </p>
         </div>
       ) : (
