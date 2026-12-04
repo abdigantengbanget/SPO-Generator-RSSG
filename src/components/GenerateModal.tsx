@@ -599,7 +599,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
               type="text"
               value={konteksTambahan}
               onChange={(e) => setKonteksTambahan(e.target.value)}
-              placeholder="Contoh: Fokuskan mitigasi pada kriteria triase ESI, respon time cepat, dan bridging SIMRS..."
+              placeholder="Maksimal 200 karakter - contoh : fokus pada alur triase pasien gawat darurat, penetapan prioritas, dan koordinasi antar unit layanan"
               className="w-full rounded-lg border-slate-300 p-2.5 border text-xs"
             />
           </div>
