@@ -1,7 +1,6 @@
 export type PegawaiKategori =
   | "Direksi & Kepala RS"
-  | "Manajer"
-  | "Seksi, Ka. Instalasi & Unit";
+  | "Manajer";
 
 export interface PegawaiDirectoryEntry {
   id: string;
