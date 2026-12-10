@@ -530,7 +530,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
               <div className="flex items-center space-x-2 font-bold text-slate-900">
                 <UserCheck className="w-4 h-4 text-emerald-600" />
                 <span>
-                  Bagian Lembar Pengesahan (Drafter, Creator, Reviewer){" "}
+                  Bagian Lembar Pengesahan{" "}
                   <span className="text-rose-500">*</span>
                 </span>
               </div>
