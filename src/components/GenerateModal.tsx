@@ -350,7 +350,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
           <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3.5">
             <div className="flex items-center space-x-2 font-bold text-slate-900 border-b border-slate-200 pb-2">
               <FileText className="w-4 h-4 text-emerald-600" />
-              <span>Bagian Kop Dokumen (Wajib Ditetapkan)</span>
+              <span>Bagian Kop Dokumen</span>
             </div>
 
             <div>
