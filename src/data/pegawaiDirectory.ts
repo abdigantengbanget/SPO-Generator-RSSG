@@ -1,6 +1,4 @@
-export type PegawaiKategori =
-  | "Direksi & Kepala RS"
-  | "Manajer";
+export type PegawaiKategori = "Direksi & Kepala RS" | "Manajer";
 
 export interface PegawaiDirectoryEntry {
   id: string;
@@ -30,7 +28,7 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
   {
     id: "mgr-1",
     nama: "dr. Adi Kusuma Puspitasari",
-    jabatan: "Pgs Manajer SPI",
+    jabatan: "Manajer SPI",
   },
   {
     id: "mgr-2",
@@ -60,7 +58,7 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
   {
     id: "mgr-7",
     nama: "dr. M. Abid Fahruddin, Sp.PK, M.HPM",
-    jabatan: "Pgs. Manajer Penunjang Medik",
+    jabatan: "Manajer Penunjang Medik",
   },
   {
     id: "mgr-8",
@@ -100,7 +98,7 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
   {
     id: "mgr-15",
     nama: "dr. Habibbur Rochman Salim",
-    jabatan: "Pgs. Manajer Penjualan, Pemasaran & Humas",
+    jabatan: "Manajer Penjualan, Pemasaran & Humas",
   },
 
   // Seksi, Ka. Instalasi & Unit

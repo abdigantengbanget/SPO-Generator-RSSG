@@ -6,9 +6,11 @@ export interface DefinisiItem {
 export interface RuangLingkup {
   pengantar: string;
   unitList: string[];
+  penutup?: string;
 }
 
 export interface PengertianSection {
+  definisiNarasi?: string;
   definisi: DefinisiItem[];
   ruangLingkup: RuangLingkup;
 }
@@ -27,15 +29,43 @@ export interface RiskRegisterItem {
 }
 
 export interface KebijakanSection {
+  pedoman?: string[];
   ketentuan: string[];
   riskRegister: RiskRegisterItem[];
+}
+
+export interface PersiapanPasienItem {
+  teks: string;
+  subPoin?: string[];
+}
+
+export interface KompetensiPetugasItem {
+  derajat: string;
+  klasifikasi: string;
+  kriteriaPasien: string;
+  petugasPendamping: string;
+}
+
+export interface PersiapanPetugasSection {
+  pengantar?: string;
+  daftarPetugas: string[];
+  catatanTambahan?: string;
+  tabelKompetensiTitle?: string;
+  tabelKompetensi?: KompetensiPetugasItem[];
+}
+
+export interface ProsedurPersiapanSection {
+  persiapanPasien: PersiapanPasienItem[];
+  persiapanPetugas: PersiapanPetugasSection;
+  persiapanTempat: string[];
+  persiapanAlkes: string[];
 }
 
 export interface ProsedurItem {
   noProses: string;
   judulTahapan: string;
   langkah: string[];
-  leadTime: string;
+  leadTime?: string;
   pelaksana: string;
 }
 
@@ -56,17 +86,17 @@ export interface FormulirPendukungSection {
 }
 
 export type FlowNodeType =
-  | "terminator"
-  | "process"
-  | "decision"
-  | "document"
-  | "data"
-  | "connector"
-  | "start"
-  | "end"
-  | "gateway"
-  | "datastore"
-  | "subprocess";
+  | 'terminator'
+  | 'process'
+  | 'decision'
+  | 'document'
+  | 'data'
+  | 'connector'
+  | 'start'
+  | 'end'
+  | 'gateway'
+  | 'datastore'
+  | 'subprocess';
 
 export type FlowLaneKey = string;
 
@@ -88,9 +118,9 @@ export interface FlowConnection {
   targetId: string;
   label?: string; // e.g. 'Ya', 'Tidak', 'Kirim', 'Lanjut'
   waypoints?: FlowPoint[]; // custom bendpoints for dragging arrows
-  sourceHandle?: "top" | "bottom" | "left" | "right";
-  targetHandle?: "top" | "bottom" | "left" | "right";
-  routingType?: "orthogonal" | "waypoints" | "direct" | "curved";
+  sourceHandle?: 'top' | 'bottom' | 'left' | 'right';
+  targetHandle?: 'top' | 'bottom' | 'left' | 'right';
+  routingType?: 'orthogonal' | 'waypoints' | 'direct' | 'curved';
   segmentOffset?: number; // pergeseran posisi garis panah tengah (Y atau X)
   dashed?: boolean;
   color?: string;
@@ -135,7 +165,7 @@ export interface FlowchartModel {
 export interface AlurNode {
   id: string;
   noProsesTerkait?: string;
-  tipe: "start" | "process" | "decision" | "end";
+  tipe: 'start' | 'process' | 'decision' | 'end';
   label: string;
   subText?: string;
   kondisiYa?: string;
@@ -147,6 +177,8 @@ export interface SpoMetadata {
   noDokumen: string;
   noRevisi: string;
   tanggalTerbit: string;
+  kodeFormulir?: string;
+  revisiFormulir?: string;
   kepalaRumahSakit: string;
   kepalaRumahSakitJabatan?: string;
   drafter: {
@@ -163,12 +195,18 @@ export interface SpoMetadata {
   };
 }
 
+export type SpoJenis = 'klinis' | 'non_klinis';
+
 export interface SpoDocument {
+  jenisSpo?: SpoJenis;
   judulSpo: string;
   metadata: SpoMetadata;
   pengertian: PengertianSection;
+  tujuanUmum?: string;
+  tujuanKhusus?: string[];
   tujuan: TujuanItem[];
   kebijakan: KebijakanSection;
+  persiapan?: ProsedurPersiapanSection;
   prosedur: ProsedurItem[];
   tanggungJawabUnit: TanggungJawabUnitItem[];
   formulirPendukung: FormulirPendukungSection;

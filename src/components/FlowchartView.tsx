@@ -37,7 +37,6 @@ import {
   Spline,
   Users,
   X,
-  Grid,
   PanelLeft,
   PanelLeftClose,
   PanelRight,
@@ -60,6 +59,7 @@ import {
   getModelLanes,
   getLaneXCenter,
   LANE_PALETTES,
+  computeWrappedLines,
   calculateAutoNodeDimensions,
   SYMBOL_DEFINITIONS,
   getFlowchartCanvasWidth,
@@ -156,7 +156,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   >(null);
   const isDirectEditMode = true;
   const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const [isSnapToGrid, setIsSnapToGrid] = useState<boolean>(true);
+  const isSnapToGrid = true;
   const [isStencilSidebarOpen, setIsStencilSidebarOpen] =
     useState<boolean>(true);
   const [isInspectorOpen, setIsInspectorOpen] = useState<boolean>(true);
@@ -201,6 +201,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   const [activeTool, setActiveTool] = useState<"select" | "hand" | "connect">(
     "select",
   );
+  const [editingLaneId, setEditingLaneId] = useState<string | null>(null);
 
   // Connection in progress state
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
@@ -263,8 +264,22 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   }, [flowchartModel]);
 
   const canvasWidth = useMemo(() => {
-    return getFlowchartCanvasWidth(lanes.length);
-  }, [lanes.length]);
+    return getFlowchartCanvasWidth(flowchartModel);
+  }, [flowchartModel]);
+
+  const getLaneIdFromX = useCallback(
+    (
+      xCenter: number,
+      targetLanes: FlowLane[] = lanes,
+      width: number = canvasWidth,
+    ): string => {
+      const count = Math.max(1, targetLanes.length);
+      const laneW = width / count;
+      const idx = Math.min(count - 1, Math.max(0, Math.floor(xCenter / laneW)));
+      return targetLanes[idx]?.id || targetLanes[0]?.id || "actor-1";
+    },
+    [canvasWidth, lanes],
+  );
 
   const showToast = useCallback((msg: string) => {
     setExportNotice(msg);
@@ -366,7 +381,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const newLaneIndex = lanes.length;
     const palette = LANE_PALETTES[newLaneIndex % LANE_PALETTES.length];
     const newLaneId = `lane_${Date.now()}`;
-    const newLaneName = `Kolom Aktor ${newLaneIndex + 1}`;
+    const newLaneName = `Aktor ${newLaneIndex + 1}`;
     const updatedLanes: FlowLane[] = [
       ...lanes,
       {
@@ -376,9 +391,24 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         color: palette.color,
       },
     ];
+    const nextWidth = getFlowchartCanvasWidth(updatedLanes.length);
+    const updatedNodes = nodes.map((n) => {
+      const w = n.width || 180;
+      const centerX = getLaneXCenter(n.lane, updatedLanes, nextWidth);
+      return {
+        ...n,
+        x: Math.max(
+          8,
+          Math.min(nextWidth - w - 8, Math.round(centerX - w / 2)),
+        ),
+      };
+    });
+
     const updatedModel = autoLayoutFlowchart({
       ...flowchartModel,
       lanes: updatedLanes,
+      nodes: updatedNodes,
+      canvasWidth: nextWidth,
       actors: {
         ...actors,
         [newLaneId]: newLaneName,
@@ -398,20 +428,19 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const targetLane = lanes.find((l) => l.id === laneId);
     const remainingLanes = lanes.filter((l) => l.id !== laneId);
     const fallbackLaneId = remainingLanes[0].id;
-    const newCanvasWidth = getFlowchartCanvasWidth(remainingLanes.length);
-    const fallbackCenter = getLaneXCenter(
-      fallbackLaneId,
-      remainingLanes,
-      newCanvasWidth,
-    );
+    const nextWidth = getFlowchartCanvasWidth(remainingLanes.length);
 
     const updatedNodes = nodes.map((node) => {
-      if (node.lane !== laneId) return node;
       const w = node.width || 180;
+      const nextLaneId = node.lane === laneId ? fallbackLaneId : node.lane;
+      const centerX = getLaneXCenter(nextLaneId, remainingLanes, nextWidth);
       return {
         ...node,
-        lane: fallbackLaneId,
-        x: Math.round(fallbackCenter - w / 2),
+        lane: nextLaneId,
+        x: Math.max(
+          8,
+          Math.min(nextWidth - w - 8, Math.round(centerX - w / 2)),
+        ),
       };
     });
 
@@ -419,6 +448,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       ...flowchartModel,
       lanes: remainingLanes,
       nodes: updatedNodes,
+      canvasWidth: nextWidth,
     });
     commitModelChange(updatedModel);
     showToast(`Kolom "${targetLane?.name || ""}" dihapus.`);
@@ -433,13 +463,15 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const [moved] = reordered.splice(idx, 1);
     reordered.splice(targetIdx, 0, moved);
 
-    // Reposition nodes horizontally so they follow their assigned lane
     const updatedNodes = nodes.map((n) => {
       const w = n.width || 180;
-      const center = getLaneXCenter(n.lane, reordered, canvasWidth);
+      const centerX = getLaneXCenter(n.lane, reordered, canvasWidth);
       return {
         ...n,
-        x: Math.round(center - w / 2),
+        x: Math.max(
+          8,
+          Math.min(canvasWidth - w - 8, Math.round(centerX - w / 2)),
+        ),
       };
     });
 
@@ -480,13 +512,13 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const updatedNodes = nodes.map((n) => {
       if (n.id !== nodeId) return n;
       const next = { ...n, ...patch };
-      // When switching lane explicitly via menu/inspector, center X into target lane automatically
+      // When switching lane explicitly via menu/inspector, center X into target vertical lane column automatically
       if (patch.lane && patch.lane !== n.lane && patch.x === undefined) {
         const w = next.width || 180;
         const centerX = getLaneXCenter(patch.lane, lanes, canvasWidth);
         next.x = Math.max(
-          10,
-          Math.min(canvasWidth - w - 10, Math.round(centerX - w / 2)),
+          8,
+          Math.min(canvasWidth - w - 8, Math.round(centerX - w / 2)),
         );
       }
       return next;
@@ -503,17 +535,16 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   const handleAutoFitNode = (nodeId: string) => {
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return;
-    const fitted = calculateAutoNodeDimensions({
-      ...node,
-      width: undefined,
-      height: undefined,
-    });
-    const laneCenter = getLaneXCenter(node.lane, lanes, canvasWidth);
+    const fitted = calculateAutoNodeDimensions(
+      { ...node, width: undefined, height: undefined },
+      true,
+    );
+    const centerX = getLaneXCenter(node.lane, lanes, canvasWidth);
     const nextX = Math.max(
-      10,
+      8,
       Math.min(
-        canvasWidth - fitted.width - 10,
-        Math.round(laneCenter - fitted.width / 2),
+        canvasWidth - fitted.width - 8,
+        Math.round(centerX - fitted.width / 2),
       ),
     );
     handleUpdateNode(nodeId, {
@@ -528,30 +559,35 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     (type: FlowNodeType, laneId: string, x: number, y: number) => {
       const newId = `node-${Date.now()}`;
       const labels: Record<string, string> = {
-        start: "Mulai Prosedur",
-        process: "Langkah Aktivitas Baru",
-        decision: "Apakah Syarat Terpenuhi?",
-        document: "Formulir / Lembar Verifikasi",
-        datastore: "Input / Simpan Data SIMRS",
-        end: "Selesai Prosedur",
-        subprocess: "Prosedur Teknis Khusus",
+        start: "Mulai",
+        process: "Langkah Baru",
+        decision: "Sesuai Standar?",
+        document: "Formulir / Berkas",
+        datastore: "Input Data SIMRS",
+        end: "Selesai",
+        subprocess: "Sub-Prosedur",
       };
       const dim = getDefaultNodeDimensions(type);
-      const safeX = Math.max(10, Math.min(canvasWidth - dim.width - 10, x));
+      const safeX = Math.max(8, Math.min(canvasWidth - dim.width - 8, x));
       const safeY = Math.max(54, y);
       const newNode: FlowNode = {
         id: newId,
         lane: laneId,
         type,
-        label: labels[type] || "Langkah Prosedur Baru",
+        label: labels[type] || "Langkah Baru",
         x: safeX,
         y: safeY,
         width: dim.width,
         height: dim.height,
       };
+      const nextHeight = Math.max(
+        flowchartModel.canvasHeight || 640,
+        safeY + dim.height + 44,
+      );
       commitModelChange({
         ...flowchartModel,
         nodes: [...nodes, newNode],
+        canvasHeight: nextHeight,
       });
       setSelectedNodeId(newId);
       setSelectedConnectionId(null);
@@ -564,15 +600,21 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   );
 
   const handleAddNodeFromPalette = (type: FlowNodeType) => {
-    const defaultLaneId = lanes[0]?.id || "admin";
+    const defaultLaneId = lanes[0]?.id || "actor-1";
     const dim = getDefaultNodeDimensions(type);
-    const laneCenter = getLaneXCenter(defaultLaneId, lanes, canvasWidth);
-    const defaultX = Math.round(laneCenter - dim.width / 2);
-    const maxY = nodes.reduce(
+    const maxBottom = nodes.reduce(
       (acc, n) => Math.max(acc, (n.y || 0) + (n.height || 74)),
-      64,
+      44,
     );
-    const defaultY = nodes.length === 0 ? 70 : maxY + 46;
+    const defaultY = nodes.length === 0 ? 72 : maxBottom + 36;
+    const laneCenterX = getLaneXCenter(defaultLaneId, lanes, canvasWidth);
+    const defaultX = Math.max(
+      8,
+      Math.min(
+        canvasWidth - dim.width - 8,
+        Math.round(laneCenterX - dim.width / 2),
+      ),
+    );
     handleAddNodeAt(type, defaultLaneId, defaultX, defaultY);
   };
 
@@ -588,9 +630,9 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const gridSize = isSnapToGrid ? 10 : 1;
     const dim = getDefaultNodeDimensions(type);
     const x = Math.max(
-      10,
+      8,
       Math.min(
-        canvasWidth - dim.width - 10,
+        canvasWidth - dim.width - 8,
         Math.round((rawX - dim.width / 2) / gridSize) * gridSize,
       ),
     );
@@ -598,25 +640,18 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       54,
       Math.round((rawY - dim.height / 2) / gridSize) * gridSize,
     );
+    const laneId = getLaneIdFromX(x + dim.width / 2);
 
-    const laneCount = Math.max(1, lanes.length);
-    const laneWidth = canvasWidth / laneCount;
-    const laneIndex = Math.min(
-      laneCount - 1,
-      Math.max(0, Math.floor((x + dim.width / 2) / laneWidth)),
-    );
-    const targetLane = lanes[laneIndex]?.id || lanes[0]?.id || "admin";
-
-    handleAddNodeAt(type, targetLane, x, y);
+    handleAddNodeAt(type, laneId, x, y);
   };
 
   // Double-click empty swimlane canvas to insert a Process node at cursor
   const handleDoubleClickCanvas = (e: React.MouseEvent) => {
     if (activeTool !== "select" || !canvasContainerRef.current) return;
     const target = e.target as HTMLElement;
-    // Do not trigger if user double-clicked inside an existing node, input, or button
     if (
       target.closest('[data-flow-node="true"]') ||
+      target.closest('[data-lane-header="true"]') ||
       target.closest("button") ||
       target.closest("input") ||
       target.closest("textarea")
@@ -627,14 +662,14 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const scale = zoomLevel / 100;
     const rawX = (e.clientX - rect.left) / scale;
     const rawY = (e.clientY - rect.top) / scale;
-    if (rawY < 46) return; // clicked inside lane header bar
+    if (rawY < 44) return;
 
     const gridSize = isSnapToGrid ? 10 : 1;
     const dim = getDefaultNodeDimensions("process");
     const x = Math.max(
-      10,
+      8,
       Math.min(
-        canvasWidth - dim.width - 10,
+        canvasWidth - dim.width - 8,
         Math.round((rawX - dim.width / 2) / gridSize) * gridSize,
       ),
     );
@@ -642,16 +677,9 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       54,
       Math.round((rawY - dim.height / 2) / gridSize) * gridSize,
     );
+    const laneId = getLaneIdFromX(x + dim.width / 2);
 
-    const laneCount = Math.max(1, lanes.length);
-    const laneWidth = canvasWidth / laneCount;
-    const laneIndex = Math.min(
-      laneCount - 1,
-      Math.max(0, Math.floor((x + dim.width / 2) / laneWidth)),
-    );
-    const targetLane = lanes[laneIndex]?.id || lanes[0]?.id || "admin";
-
-    handleAddNodeAt("process", targetLane, x, y);
+    handleAddNodeAt("process", laneId, x, y);
   };
 
   const handleDuplicateNode = useCallback(
@@ -659,11 +687,10 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       const src = nodes.find((n) => n.id === nodeId);
       if (!src) return;
       const newId = `node-${Date.now()}`;
-      const newX = Math.min(
-        canvasWidth - (src.width || 180) - 10,
-        (src.x || 50) + 30,
-      );
-      const newY = (src.y || 80) + 90;
+      const w = src.width || 180;
+      const h = src.height || 74;
+      const newX = Math.max(8, Math.min(canvasWidth - w - 8, src.x || 20));
+      const newY = (src.y || 72) + h + 36;
       const cloned: FlowNode = {
         ...src,
         id: newId,
@@ -677,6 +704,10 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       commitModelChange({
         ...flowchartModel,
         nodes: [...nodes, cloned],
+        canvasHeight: Math.max(
+          flowchartModel.canvasHeight || 640,
+          newY + h + 44,
+        ),
       });
       setSelectedNodeId(newId);
       setSelectedConnectionId(null);
@@ -693,22 +724,22 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     const dim = getDefaultNodeDimensions(appendType);
 
     const newX = Math.max(
-      10,
+      8,
       Math.min(
-        canvasWidth - dim.width - 10,
+        canvasWidth - dim.width - 8,
         Math.round(
-          (sourceNode.x || 390) + ((sourceNode.width || 180) - dim.width) / 2,
+          (sourceNode.x || 40) + ((sourceNode.width || 180) - dim.width) / 2,
         ),
       ),
     );
-    const newY = (sourceNode.y || 100) + (sourceNode.height || 74) + 52;
+    const newY = (sourceNode.y || 72) + (sourceNode.height || 74) + 38;
 
     const labels: Record<string, string> = {
-      process: "Langkah Tindak Lanjut",
-      decision: "Apakah Hasil Memenuhi Standar?",
-      document: "Formulir / Berkas Terkait",
-      datastore: "Simpan Data ke SIMRS",
-      end: "Prosedur Selesai",
+      process: "Langkah Berikutnya",
+      decision: "Sesuai Standar?",
+      document: "Formulir / Berkas",
+      datastore: "Simpan Data SIMRS",
+      end: "Selesai",
     };
 
     const newNode: FlowNode = {
@@ -735,10 +766,16 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       ...flowchartModel,
       nodes: [...nodes, newNode],
       connections: [...connections, newConnection],
+      canvasHeight: Math.max(
+        flowchartModel.canvasHeight || 640,
+        newY + dim.height + 44,
+      ),
     });
     setSelectedNodeId(newId);
     setSelectedConnectionId(null);
-    showToast("Langkah berikutnya ditambahkan dan otomatis terhubung panah.");
+    showToast(
+      "Langkah berikutnya ditambahkan di bawah dan otomatis terhubung panah.",
+    );
   };
 
   const handleDeleteNode = useCallback(
@@ -802,14 +839,16 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
       const ty = targetNode.y || 0;
       const sx = sourceNode.x || 0;
       const tx = targetNode.x || 0;
-      if (connectSourceHandle === "right") {
-        resolvedTargetHandle = ty < sy ? "right" : tx > sx ? "left" : "top";
-      } else if (connectSourceHandle === "left") {
-        resolvedTargetHandle = ty < sy ? "left" : tx < sx ? "right" : "top";
+      if (connectSourceHandle === "bottom") {
+        resolvedTargetHandle = ty >= sy ? "top" : "bottom";
       } else if (connectSourceHandle === "top") {
-        resolvedTargetHandle = "bottom";
+        resolvedTargetHandle = ty <= sy ? "bottom" : "top";
+      } else if (connectSourceHandle === "right") {
+        resolvedTargetHandle =
+          ty > sy + 20 ? "top" : tx >= sx ? "left" : "right";
       } else {
-        resolvedTargetHandle = "top";
+        resolvedTargetHandle =
+          ty > sy + 20 ? "top" : tx <= sx ? "right" : "left";
       }
     }
 
@@ -951,8 +990,8 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         ...c,
         sourceId: c.targetId,
         targetId: c.sourceId,
-        sourceHandle: c.targetHandle || "bottom",
-        targetHandle: c.sourceHandle || "top",
+        sourceHandle: c.targetHandle || "top",
+        targetHandle: c.sourceHandle || "bottom",
         waypoints: c.waypoints ? [...c.waypoints].reverse() : undefined,
       };
     });
@@ -1084,16 +1123,16 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   const handleSetNodeFontSize = (nodeId: string, size: number) => {
     const node = nodes.find((n) => n.id === nodeId);
     const minH =
-      size >= 15 ? Math.max(node?.height || 72, 86) : node?.height || 72;
+      size >= 13 ? Math.max(node?.height || 74, 84) : node?.height || 74;
     handleUpdateNode(nodeId, { fontSize: size, height: minH });
   };
 
   const handleSetAllNodesFontSize = (size: number) => {
-    const minH = size >= 15 ? 86 : 72;
+    const minH = size >= 13 ? 84 : 64;
     const updated = nodes.map((n) => ({
       ...n,
       fontSize: size,
-      height: Math.max(n.height || 72, minH),
+      height: Math.max(n.height || 74, minH),
     }));
     commitModelChange({ ...flowchartModel, nodes: updated });
     showToast(`Ukuran teks semua simbol disetel ke ${size}pt.`);
@@ -1102,8 +1141,8 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   const handleNudgeNodeSize = (nodeId: string, dW: number, dH: number) => {
     const node = nodes.find((n) => n.id === nodeId);
     if (!node) return;
-    const newW = Math.max(120, Math.min(420, (node.width || 180) + dW));
-    const newH = Math.max(48, Math.min(240, (node.height || 72) + dH));
+    const newW = Math.max(100, Math.min(340, (node.width || 180) + dW));
+    const newH = Math.max(40, Math.min(220, (node.height || 74) + dH));
     handleUpdateNode(nodeId, { width: newW, height: newH });
   };
 
@@ -1198,20 +1237,14 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
           e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
         const w = node.width || 180;
         const nextX = Math.max(
-          10,
-          Math.min(canvasWidth - w - 10, (node.x || 50) + dx),
+          8,
+          Math.min(canvasWidth - w - 8, (node.x || 40) + dx),
         );
-        const nextY = Math.max(52, (node.y || 60) + dy);
-        const laneCount = Math.max(1, lanes.length);
-        const laneWidth = canvasWidth / laneCount;
-        const laneIndex = Math.min(
-          laneCount - 1,
-          Math.max(0, Math.floor((nextX + w / 2) / laneWidth)),
-        );
-        const nextLane = lanes[laneIndex]?.id || node.lane;
+        const nextY = Math.max(52, (node.y || 72) + dy);
+        const laneId = getLaneIdFromX(nextX + w / 2);
         handleUpdateNode(
           node.id,
-          { x: nextX, y: nextY, lane: nextLane },
+          { x: nextX, y: nextY, lane: laneId },
           "coalesce",
         );
       }
@@ -1223,12 +1256,12 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     activeTool,
     canvasWidth,
     connectSourceId,
+    getLaneIdFromX,
     handleDeleteConnection,
     handleDeleteNode,
     handleDuplicateNode,
     handleRedo,
     handleUndo,
-    lanes,
     nodes,
     selectedConnectionId,
     selectedNodeId,
@@ -1384,9 +1417,9 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         const nextW =
           resizingNode.dir === "e" || resizingNode.dir === "se"
             ? Math.max(
-                120,
+                100,
                 Math.min(
-                  420,
+                  340,
                   Math.round((resizingNode.startW + deltaX) / gridSize) *
                     gridSize,
                 ),
@@ -1395,9 +1428,9 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         const nextH =
           resizingNode.dir === "s" || resizingNode.dir === "se"
             ? Math.max(
-                48,
+                40,
                 Math.min(
-                  260,
+                  220,
                   Math.round((resizingNode.startH + deltaY) / gridSize) *
                     gridSize,
                 ),
@@ -1429,28 +1462,32 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         const nodeH = dragNode?.height || 74;
 
         let newX = Math.max(
-          10,
+          8,
           Math.min(
-            canvasWidth - nodeW - 10,
+            canvasWidth - nodeW - 8,
             Math.round(rawX / gridSize) * gridSize,
           ),
         );
         let newY = Math.max(52, Math.round(rawY / gridSize) * gridSize);
 
-        // Smart snap guides against lane centers & sibling nodes
-        const laneCount = Math.max(1, lanes.length);
-        const laneWidth = canvasWidth / laneCount;
+        // Smart snap guides against vertical lane centers & sibling nodes
         const midX = newX + nodeW / 2;
         const midY = newY + nodeH / 2;
 
         let guideX: number | null = null;
         let guideY: number | null = null;
 
-        for (let i = 0; i < laneCount; i++) {
-          const laneCenter = Math.round((i + 0.5) * laneWidth);
-          if (Math.abs(midX - laneCenter) <= 8) {
-            newX = Math.round(laneCenter - nodeW / 2);
-            guideX = laneCenter;
+        for (let i = 0; i < lanes.length; i++) {
+          const colCenterX = getLaneXCenter(lanes[i].id, lanes, canvasWidth);
+          if (Math.abs(midX - colCenterX) <= 10) {
+            newX = Math.max(
+              8,
+              Math.min(
+                canvasWidth - nodeW - 8,
+                Math.round(colCenterX - nodeW / 2),
+              ),
+            );
+            guideX = colCenterX;
             break;
           }
         }
@@ -1461,8 +1498,14 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
             const otherMidX = Math.round(
               (other.x || 0) + (other.width || 180) / 2,
             );
-            if (Math.abs(midX - otherMidX) <= 7) {
-              newX = Math.round(otherMidX - nodeW / 2);
+            if (Math.abs(midX - otherMidX) <= 8) {
+              newX = Math.max(
+                8,
+                Math.min(
+                  canvasWidth - nodeW - 8,
+                  Math.round(otherMidX - nodeW / 2),
+                ),
+              );
               guideX = otherMidX;
               break;
             }
@@ -1474,8 +1517,8 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
           const otherMidY = Math.round(
             (other.y || 0) + (other.height || 74) / 2,
           );
-          if (Math.abs(midY - otherMidY) <= 7) {
-            newY = Math.round(otherMidY - nodeH / 2);
+          if (Math.abs(midY - otherMidY) <= 8) {
+            newY = Math.max(52, Math.round(otherMidY - nodeH / 2));
             guideY = otherMidY;
             break;
           }
@@ -1483,11 +1526,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
 
         setAlignmentGuides({ x: guideX, y: guideY });
 
-        const laneIndex = Math.min(
-          laneCount - 1,
-          Math.max(0, Math.floor((newX + nodeW / 2) / laneWidth)),
-        );
-        const newLane = lanes[laneIndex]?.id || lanes[0]?.id || "admin";
+        const newLane = getLaneIdFromX(newX + nodeW / 2);
 
         const nextModel: FlowchartModel = {
           ...activeDraft,
@@ -1589,6 +1628,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
     dragStartNodePos,
     draggingWaypoint,
     connectSourceId,
+    getLaneIdFromX,
     pushModel,
   ]);
 
@@ -1596,13 +1636,13 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
   const selectedConnection =
     connections.find((c) => c.id === selectedConnectionId) || null;
 
-  const canvasHeight =
+  const canvasHeight = Math.max(
+    640,
+    flowchartModel.canvasHeight || 640,
     nodes.length > 0
-      ? Math.max(
-          ...nodes.map((n) => (n.y || 0) + (n.height || 70)),
-          flowchartModel.canvasHeight || 720,
-        ) + 120
-      : 620;
+      ? Math.max(...nodes.map((n) => (n.y || 0) + (n.height || 74))) + 44
+      : 0,
+  );
 
   const scale = zoomLevel / 100;
   const draggedNodeLane = draggingNodeId
@@ -1629,8 +1669,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
         <div className="pb-2.5 border-b border-slate-100">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-              Editor Diagram Alur Cross-Functional (Swimlane) —{" "}
-              {institutionBranding.fullName}
+              Editor Diagram Alur— {institutionBranding.fullName}
             </div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
               {spo.judulSpo ||
@@ -1743,26 +1782,6 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                 <ZoomIn className="w-3.5 h-3.5" />
               </button>
             </div>
-
-            {/* Snap Grid */}
-            <button
-              type="button"
-              onClick={() => {
-                setIsSnapToGrid((prev) => !prev);
-                showToast(
-                  `Snap Grid: ${!isSnapToGrid ? "Aktif (10px)" : "Nonaktif"}`,
-                );
-              }}
-              className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                isSnapToGrid
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                  : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
-              }`}
-              title="Kunci posisi simbol ke grid 10px"
-            >
-              <Grid className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Snap Grid</span>
-            </button>
 
             {/* Arrow Modals */}
             <button
@@ -2019,11 +2038,11 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                 <div className="flex items-center space-x-2 text-xs text-slate-700">
                   <Users className="w-3.5 h-3.5 text-emerald-700" />
                   <span className="font-bold tabular-nums">
-                    Kolom Aktor ({lanes.length})
+                    Kolom Aktor Vertikal ({lanes.length})
                   </span>
                   <span className="text-[11px] text-slate-500 hidden md:inline">
-                    Klik nama kolom untuk mengubah, atau klik 2x area kosong
-                    untuk menambah langkah
+                    Klik header aktor di atas kolom untuk mengubah nama, atau
+                    klik 2x kanvas untuk menambah langkah
                   </span>
                 </div>
                 <button
@@ -2037,7 +2056,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                 </button>
               </div>
 
-              {/* SWIMLANE POOL CONTAINER */}
+              {/* VERTICAL SWIMLANE COLUMNS CONTAINER */}
               <div
                 ref={canvasContainerRef}
                 onDragOver={(e) => e.preventDefault()}
@@ -2047,80 +2066,113 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                   height: `${canvasHeight}px`,
                   width: `${canvasWidth}px`,
                 }}
-                className="border-2 border-slate-700 rounded-lg overflow-visible bg-white relative"
+                className="overflow-visible bg-white relative border-[1.5px] border-slate-600 rounded-md"
               >
-                {/* Dynamic Column Lane Headers */}
+                {/* Top Horizontal Actor Headers */}
                 <div
                   style={{
-                    display: "grid",
                     gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))`,
-                    width: `${canvasWidth}px`,
+                    height: "44px",
                   }}
-                  className="border-b-2 border-slate-700 text-center font-bold text-xs uppercase tracking-wide sticky top-0 z-25 bg-white rounded-t-md"
+                  className="grid w-full border-b-[1.5px] border-slate-500 relative z-20"
                 >
                   {lanes.map((lane, index) => {
                     const isLast = index === lanes.length - 1;
+                    const isEditingThis = editingLaneId === lane.id;
+                    const headerLines = computeWrappedLines(
+                      lane.name.toUpperCase(),
+                      Math.max(
+                        18,
+                        Math.floor(canvasWidth / lanes.length / 8.5),
+                      ),
+                    ).slice(0, 2);
+
                     return (
                       <div
-                        key={lane.id}
+                        key={`hdr-${lane.id}`}
+                        data-lane-header="true"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingLaneId(lane.id);
+                        }}
                         style={{
-                          backgroundColor: lane.bgColor || "#f8fafc",
+                          backgroundColor: lane.bgColor || "#f1f5f9",
                           color: lane.color || "#1e293b",
                         }}
-                        className={`py-2 px-2 flex items-center justify-between relative group ${
-                          !isLast ? "border-r-2 border-slate-700" : ""
+                        title="Klik untuk ubah nama aktor kolom ini"
+                        className={`relative h-full flex flex-col items-center justify-center px-2 cursor-pointer hover:brightness-95 transition-all select-none ${
+                          !isLast ? "border-r border-slate-400" : ""
                         }`}
                       >
-                        <span className="text-[10px] font-black opacity-65 mr-1 shrink-0 tabular-nums">
-                          #{index + 1}
-                        </span>
-                        <input
-                          type="text"
-                          value={lane.name}
-                          onChange={(e) =>
-                            handleUpdateLaneName(lane.id, e.target.value)
-                          }
-                          placeholder={`Nama Aktor ${index + 1}`}
-                          style={{ color: lane.color || "#1e293b" }}
-                          className="w-full text-center font-bold text-xs bg-white/75 hover:bg-white focus:bg-white border border-slate-300/80 focus:border-emerald-600 rounded px-1.5 py-0.5 outline-hidden transition-colors"
+                        <span
+                          style={{ backgroundColor: lane.color || "#0f766e" }}
+                          className="absolute top-0 left-0 right-0 h-1"
                         />
-                        {lanes.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLane(lane.id)}
-                            className="no-print ml-1 p-1 rounded text-slate-400 hover:text-rose-700 hover:bg-rose-100 transition-colors opacity-65 hover:opacity-100 cursor-pointer shrink-0"
-                            title={`Hapus kolom aktor "${lane.name}"`}
+                        <div className="text-center font-bold text-[10.5px] leading-tight uppercase tracking-wide pointer-events-none">
+                          {headerLines.map((line, lIdx) => (
+                            <div key={lIdx} className="truncate">
+                              {line}
+                            </div>
+                          ))}
+                        </div>
+
+                        {isEditingThis && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            className="no-print absolute top-12 left-1/2 -translate-x-1/2 z-50 bg-white border border-slate-300 shadow-xl rounded-lg p-2 flex items-center space-x-1.5 min-w-[230px]"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                            <input
+                              type="text"
+                              autoFocus
+                              value={lane.name}
+                              onChange={(e) =>
+                                handleUpdateLaneName(lane.id, e.target.value)
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === "Escape") {
+                                  setEditingLaneId(null);
+                                }
+                              }}
+                              className="flex-1 text-xs font-bold text-slate-900 bg-slate-50 border border-slate-300 focus:border-[#0078d4] rounded px-2 py-1 outline-hidden"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setEditingLaneId(null)}
+                              className="px-2 py-1 rounded bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 cursor-pointer"
+                            >
+                              OK
+                            </button>
+                          </div>
                         )}
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Background Swimlane Column Shading */}
+                {/* Vertical Swimlane Body Columns */}
                 <div
                   style={{
-                    display: "grid",
                     gridTemplateColumns: `repeat(${lanes.length}, minmax(0, 1fr))`,
-                    width: `${canvasWidth}px`,
+                    height: `${canvasHeight - 44}px`,
                   }}
-                  className="absolute inset-0 pt-9 pointer-events-none"
+                  className="grid w-full pointer-events-none"
                 >
                   {lanes.map((lane, index) => {
                     const isLast = index === lanes.length - 1;
                     const isDropTargetLane = draggedNodeLane === lane.id;
                     return (
                       <div
-                        key={lane.id}
+                        key={`col-bg-${lane.id}`}
                         style={{
                           backgroundColor: isDropTargetLane
-                            ? `${lane.bgColor || "#f8fafc"}66`
-                            : `${lane.bgColor || "#f8fafc"}26`,
+                            ? `${lane.bgColor || "#f8fafc"}55`
+                            : `${lane.bgColor || "#f8fafc"}22`,
                         }}
                         className={`h-full transition-colors ${
-                          !isLast ? "border-r-2 border-slate-300" : ""
+                          !isLast
+                            ? "border-r border-dashed border-slate-300"
+                            : ""
                         }`}
                       />
                     );
@@ -2189,10 +2241,12 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                   </defs>
 
                   <rect
+                    x={0}
+                    y={44}
                     width={canvasWidth}
-                    height={canvasHeight}
+                    height={canvasHeight - 44}
                     fill="url(#visio-major-grid)"
-                    opacity="0.55"
+                    opacity="0.4"
                     pointerEvents="none"
                   />
 
@@ -2200,7 +2254,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                   {alignmentGuides.x !== null && (
                     <line
                       x1={alignmentGuides.x}
-                      y1={42}
+                      y1={44}
                       x2={alignmentGuides.x}
                       y2={canvasHeight}
                       stroke="#0078d4"
@@ -2479,8 +2533,8 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                       onMouseDown={(e) => handleMouseDownNode(e, node.id)}
                       style={{
                         position: "absolute",
-                        left: `${node.x || 50}px`,
-                        top: `${node.y || 50}px`,
+                        left: `${node.x || 40}px`,
+                        top: `${node.y || 72}px`,
                         width: `${node.width || 180}px`,
                         minHeight: `${node.height || 74}px`,
                         height: "auto",
@@ -2655,7 +2709,7 @@ export const FlowchartView: React.FC<FlowchartViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Swimlane Actor Selector (auto-centers X in chosen lane) */}
+                      {/* Swimlane Actor Selector (auto-centers X in chosen vertical column) */}
                       <div>
                         <label className="block font-bold text-slate-700 mb-1">
                           Kolom Aktor (Swimlane)

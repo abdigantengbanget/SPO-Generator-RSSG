@@ -1,6 +1,13 @@
 import React, { useState, useRef } from "react";
-import { X, FileText, UserCheck, AlertCircle } from "lucide-react";
-import { SpoDocument } from "../types/spo";
+import {
+  X,
+  FileText,
+  UserCheck,
+  AlertCircle,
+  Stethoscope,
+  Briefcase,
+} from "lucide-react";
+import { SpoDocument, SpoJenis } from "../types/spo";
 import { buildFlowchartModelFromSpo } from "../utils/flowchartHelper";
 import {
   INSTITUTION_OPTIONS,
@@ -24,6 +31,9 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
   onGeneratingChange,
 }) => {
   const [judul, setJudul] = useState("");
+  const [jenisSpo, setJenisSpo] = useState<SpoJenis>(() =>
+    currentSpo?.jenisSpo === "non_klinis" ? "non_klinis" : "klinis",
+  );
   const [institusi, setInstitusi] = useState<string>(
     () => getInstitutionBranding(currentSpo?.metadata?.institusi).fullName,
   );
@@ -51,6 +61,9 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
 
   React.useEffect(() => {
     if (isOpen) {
+      setJenisSpo(
+        currentSpo?.jenisSpo === "non_klinis" ? "non_klinis" : "klinis",
+      );
       setInstitusi(
         getInstitutionBranding(currentSpo?.metadata?.institusi).fullName,
       );
@@ -59,7 +72,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
       setIsLoading(false);
       setCurrentStep(0);
     }
-  }, [isOpen, currentSpo?.metadata?.institusi]);
+  }, [isOpen, currentSpo?.metadata?.institusi, currentSpo?.jenisSpo]);
 
   const activeBranding = getInstitutionBranding(institusi);
 
@@ -67,14 +80,23 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
     setJudul(newJudul);
   };
 
-  const stepsList = [
-    "Menganalisis konteks operasional & regulasi kesehatan nasional...",
-    "Menyusun definisi istilah teknis & batasan ruang lingkup...",
-    "Merumuskan sasaran operasional terukur & ketentuan kebijakan...",
-    "Memetakan Risk Register (identifikasi risiko & mitigasi preventif)...",
-    "Menyusun tabel alur prosedur teknis, lead time & pelaksana fungsi...",
-    "Menghubungkan tanggung jawab unit kerja & diagram alur layanan...",
-  ];
+  const stepsList =
+    jenisSpo === "non_klinis"
+      ? [
+          "Menganalisis konteks operasional, administrasi, & tata kelola rumah sakit...",
+          "Menyusun A. Pengertian (Istilah & Ruang Lingkup) serta B. Tujuan Operasional...",
+          "Merumuskan C.1 Ketentuan Kebijakan serta C.2 Risk Register Operasional...",
+          "Menyusun tabel D.1 Uraian Alur Prosedur Operasional beserta Lead Time & Pelaksana...",
+          "Menghubungkan E. Tanggung Jawab Unit, F. Dokumen Terkait, dan Flowchart D.2...",
+        ]
+      : [
+          "Menganalisis konteks klinis/operasional & regulasi rumah sakit...",
+          "Menyusun A. Pengertian (Definisi & Ruang Lingkup) serta B. Tujuan Umum & Khusus...",
+          "Merumuskan C. Pedoman, Kebijakan, serta Risk Register Operasional...",
+          "Menyusun D.1 Persiapan (Pasien, Petugas, Tempat, dan BMHP/Alkes)...",
+          "Menyusun tabel D.2 Uraian Alur Prosedur Pelaksanaan & petugas pelaksana...",
+          "Menghubungkan E. Tanggung Jawab Unit, Dokumen Terkait, dan Flowchart D.3...",
+        ];
 
   if (!isOpen) return null;
 
@@ -142,6 +164,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
         headers: { "Content-Type": "application/json" },
         signal: controller.signal,
         body: JSON.stringify({
+          jenisSpo,
           judul: judul.trim(),
           institusi: payloadInstitusi,
           noDokumen: payloadNoDokumen,
@@ -262,6 +285,67 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
             </div>
           )}
 
+          {/* Section: Pilih Jenis & Format SPO */}
+          <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+              <span className="font-bold text-slate-900">
+                Jenis &amp; Format Standar Prosedur Operasional (SPO){" "}
+                <span className="text-rose-500">*</span>
+              </span>
+              <span className="text-[11px] font-medium text-emerald-700">
+                Format dokumen otomatis menyesuaikan
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setJenisSpo("klinis")}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center space-x-3 ${
+                  jenisSpo === "klinis"
+                    ? "bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600 shadow-xs"
+                    : "bg-white border-slate-300 hover:border-slate-400"
+                }`}
+              >
+                <div
+                  className={`p-2 rounded-lg shrink-0 ${
+                    jenisSpo === "klinis"
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <Stethoscope className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 font-bold text-slate-900 text-xs">
+                  SPO Klinis
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setJenisSpo("non_klinis")}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center space-x-3 ${
+                  jenisSpo === "non_klinis"
+                    ? "bg-emerald-50 border-emerald-600 ring-1 ring-emerald-600 shadow-xs"
+                    : "bg-white border-slate-300 hover:border-slate-400"
+                }`}
+              >
+                <div
+                  className={`p-2 rounded-lg shrink-0 ${
+                    jenisSpo === "non_klinis"
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <Briefcase className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 font-bold text-slate-900 text-xs">
+                  SPO Non-Klinis
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Section: Kop Dokumen */}
           <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3.5">
             <div className="flex items-center space-x-2 font-bold text-slate-900 border-b border-slate-200 pb-2">
@@ -271,7 +355,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
 
             <div>
               <label className="block font-bold text-slate-800 mb-1.5">
-                Pilih Institusi / Korporasi (Logo Kop Otomatis){" "}
+                Pilih Institusi / Korporasi{" "}
                 <span className="text-rose-500">*</span>
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -318,7 +402,11 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
                 onChange={(e) => handleJudulChange(e.target.value)}
                 rows={2}
                 required
-                placeholder="Contoh: TRIASE DAN PENETAPAN PRIORITAS PASIEN GAWAT DARURAT DI INSTALASI GAWAT DARURAT (IGD)"
+                placeholder={
+                  jenisSpo === "non_klinis"
+                    ? "Contoh: PENGADAAN BARANG DAN JASA MEDIS / PEMELIHARAAN SARANA PRASARANA / VERIFIKASI KLAIM JKN"
+                    : "Contoh: TRIASE DAN PENETAPAN PRIORITAS PASIEN GAWAT DARURAT DI INSTALASI GAWAT DARURAT (IGD)"
+                }
                 className={`w-full text-xs font-semibold rounded-lg p-2.5 border uppercase focus:ring-emerald-500 focus:border-emerald-500 ${
                   isMissingField(judul)
                     ? "border-rose-400 bg-rose-50/40"
@@ -387,8 +475,7 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
             <div className="p-3 rounded-lg bg-white border border-slate-200 space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-emerald-800 block text-[11px] uppercase tracking-wider">
-                  Ditetapkan Oleh (Kop Dokumen){" "}
-                  <span className="text-rose-500">*</span>
+                  Ditetapkan Oleh <span className="text-rose-500">*</span>
                 </span>
                 <span className="text-[10px] font-medium text-slate-500">
                   Ketik manual atau pilih nama untuk isi jabatan otomatis
@@ -599,7 +686,11 @@ export const GenerateModal: React.FC<GenerateModalProps> = ({
               type="text"
               value={konteksTambahan}
               onChange={(e) => setKonteksTambahan(e.target.value)}
-              placeholder="Maksimal 200 karakter - contoh : fokus pada alur triase pasien gawat darurat, penetapan prioritas, dan koordinasi antar unit layanan"
+              placeholder={
+                jenisSpo === "non_klinis"
+                  ? "Maksimal 200 kata-Contoh: Fokuskan mitigasi pengendalian internal, SLA waktu layanan (Lead Time), dan alur persetujuan SIMRS..."
+                  : "Maksimal 200 kata-Contoh: Fokuskan mitigasi pada kriteria triase ESI, respon time cepat, dan bridging SIMRS..."
+              }
               className="w-full rounded-lg border-slate-300 p-2.5 border text-xs"
             />
           </div>

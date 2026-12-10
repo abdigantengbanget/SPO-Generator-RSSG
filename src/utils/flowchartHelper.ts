@@ -130,11 +130,18 @@ export const LANE_PALETTES = [
   },
 ];
 
-export function getFlowchartCanvasWidth(laneCount: number): number {
-  const count = Math.max(1, laneCount);
-  if (count === 1) return 680;
-  if (count === 2) return 760;
-  return count * 340;
+export function getFlowchartCanvasWidth(
+  laneCountOrModel?: number | Partial<FlowchartModel>,
+): number {
+  if (typeof laneCountOrModel === "object" && laneCountOrModel !== null) {
+    if (laneCountOrModel.canvasWidth && laneCountOrModel.canvasWidth >= 700) {
+      return laneCountOrModel.canvasWidth;
+    }
+    const count = laneCountOrModel.lanes?.length || 3;
+    return Math.max(920, count * 240);
+  }
+  const count = typeof laneCountOrModel === "number" ? laneCountOrModel : 3;
+  return Math.max(920, count * 240);
 }
 
 export const GENERIC_ACTOR_DEFAULTS = {
@@ -199,6 +206,11 @@ const DISTINCT_ROLE_PATTERNS: { key: string; regex: RegExp }[] = [
   { key: "sanitasi", regex: /\b(sanitasi|kesling)\b/i },
   { key: "gizi", regex: /\b(gizi|dietisien|tata boga)\b/i },
   { key: "ppi", regex: /\b(ppi|k3|cssd)\b/i },
+  { key: "pengirim", regex: /\bpengirim\b/i },
+  { key: "penerima", regex: /\bpenerima\b/i },
+  { key: "pj_shift", regex: /\bpj\s*shift\b/i },
+  { key: "helper", regex: /\bhelper\b/i },
+  { key: "pendamping", regex: /\bpendamping\b/i },
 ];
 
 function cleanActorText(raw: string): string {
@@ -1161,8 +1173,7 @@ export function buildFlowchartModelFromSpo(
         curr.subLabel = undefined;
         if (loopBackId) {
           const decLaneIdx = lanes.findIndex((l) => l.id === curr.lane);
-          const routeOnLeft =
-            lanes.length > 1 && decLaneIdx === lanes.length - 1;
+          const routeLeft = lanes.length > 1 && decLaneIdx === lanes.length - 1;
           curr.targetNoId = loopBackId;
           curr.labelNo = "Tidak";
           connections.push({
@@ -1170,9 +1181,9 @@ export function buildFlowchartModelFromSpo(
             sourceId: curr.id,
             targetId: loopBackId,
             label: "Tidak",
-            sourceHandle: routeOnLeft ? "left" : "right",
-            targetHandle: routeOnLeft ? "left" : "right",
-            segmentOffset: routeOnLeft ? 24 : 28,
+            sourceHandle: routeLeft ? "left" : "right",
+            targetHandle: routeLeft ? "left" : "right",
+            segmentOffset: 28,
             dashed: true,
           });
         }
@@ -1183,7 +1194,7 @@ export function buildFlowchartModelFromSpo(
           id: `conn-${curr.id}-${next.id}`,
           sourceId: curr.id,
           targetId: next.id,
-          label: i === 0 ? "Mulai" : "",
+          label: "",
           sourceHandle: "bottom",
           targetHandle: "top",
         });
@@ -1279,6 +1290,8 @@ export function buildFlowchartModelFromSpo(
 
         const loopBackTarget = i > 0 ? nodes[i - 1] : undefined;
         if (loopBackTarget && alurMeta?.kondisiTidak) {
+          const decLaneIdx = lanes.findIndex((l) => l.id === curr.lane);
+          const routeLeft = lanes.length > 1 && decLaneIdx === lanes.length - 1;
           curr.targetNoId = loopBackTarget.id;
           curr.labelNo = "Tidak";
           connections.push({
@@ -1286,9 +1299,9 @@ export function buildFlowchartModelFromSpo(
             sourceId: curr.id,
             targetId: loopBackTarget.id,
             label: "Tidak",
-            sourceHandle: "right",
-            targetHandle: "right",
-            segmentOffset: 25,
+            sourceHandle: routeLeft ? "left" : "right",
+            targetHandle: routeLeft ? "left" : "right",
+            segmentOffset: 28,
             dashed: true,
           });
         }
@@ -1298,7 +1311,7 @@ export function buildFlowchartModelFromSpo(
           id: `conn-${curr.id}-${next.id}`,
           sourceId: curr.id,
           targetId: next.id,
-          label: i === 0 ? "Mulai" : "",
+          label: "",
           sourceHandle: "bottom",
           targetHandle: "top",
         });
@@ -1322,7 +1335,7 @@ export function buildFlowchartModelFromSpo(
     lanes,
     nodes: [],
     connections: [],
-    canvasHeight: 620,
+    canvasHeight: 640,
     canvasWidth: getFlowchartCanvasWidth(lanes.length),
   };
 }
@@ -1387,7 +1400,7 @@ export function getModelLanes(model: Partial<FlowchartModel>): FlowLane[] {
   ];
 }
 
-function computeWrappedLines(text: string, maxChars: number): string[] {
+export function computeWrappedLines(text: string, maxChars: number): string[] {
   const words = (text || "").trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [""];
   const lines: string[] = [];
@@ -1407,88 +1420,95 @@ function computeWrappedLines(text: string, maxChars: number): string[] {
 }
 
 /**
- * Automatically computes width & height so long titles & detailed steps NEVER get cut off
- * and fit neatly inside each 340px swimlane column.
+ * Automatically computes clean, readable vertical-swimlane dimensions
+ * so labels fit nicely without clipping or overflowing boxes.
  */
-export function calculateAutoNodeDimensions(node: FlowNode): {
-  width: number;
-  height: number;
-} {
+export function calculateAutoNodeDimensions(
+  node: FlowNode,
+  ignoreStoredSize = false,
+): { width: number; height: number } {
   const defaultFontSize =
     node.type === "decision" ||
     node.type === "document" ||
     node.type === "datastore"
       ? 10
-      : 10.5;
+      : 11;
   const fontSize = node.fontSize || defaultFontSize;
   const labelText = node.label || "";
   const labelLen = labelText.length;
 
-  let baseW = 240;
-  let baseH = 64;
+  let baseW = 180;
+  let baseH = 74;
 
   if (
     node.type === "start" ||
     node.type === "end" ||
     node.type === "terminator"
   ) {
-    baseW = Math.max(175, Math.min(250, 145 + Math.ceil(labelLen * 1.9)));
+    baseW = Math.max(130, Math.min(200, 100 + Math.ceil(labelLen * 1.6)));
     const charsPerLine = Math.max(
       14,
-      Math.floor((baseW - 34) / (fontSize * 0.68)),
+      Math.floor((baseW - 24) / (fontSize * 0.68)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(52, 26 + lines * (fontSize * 1.55));
+    baseH = Math.max(44, Math.min(72, 20 + lines * (fontSize * 1.5)));
+  } else if (node.type === "connector") {
+    baseW = 44;
+    baseH = 44;
   } else if (node.type === "decision" || node.type === "gateway") {
-    baseW = Math.max(210, Math.min(280, 175 + Math.ceil(labelLen * 1.4)));
+    baseW = Math.max(150, Math.min(215, 120 + Math.ceil(labelLen * 1.1)));
     const charsPerLine = Math.max(
       12,
-      Math.floor((baseW - 74) / (fontSize * 0.68)),
+      Math.floor((baseW - 50) / (fontSize * 0.65)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(92, 52 + lines * (fontSize * 1.62));
+    baseH = Math.max(76, Math.min(124, 34 + lines * (fontSize * 1.55)));
   } else if (node.type === "document") {
-    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    baseW = Math.max(165, Math.min(225, 130 + Math.ceil(labelLen * 0.9)));
     const charsPerLine = Math.max(
-      20,
-      Math.floor((baseW - 34) / (fontSize * 0.65)),
+      18,
+      Math.floor((baseW - 20) / (fontSize * 0.62)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(68, 42 + lines * (fontSize * 1.58));
+    baseH = Math.max(66, Math.min(115, 28 + lines * (fontSize * 1.5)));
   } else if (node.type === "datastore" || node.type === "data") {
-    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    baseW = Math.max(165, Math.min(225, 130 + Math.ceil(labelLen * 0.9)));
     const charsPerLine = Math.max(
-      20,
-      Math.floor((baseW - 34) / (fontSize * 0.65)),
+      18,
+      Math.floor((baseW - 20) / (fontSize * 0.62)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(68, 42 + lines * (fontSize * 1.58));
+    baseH = Math.max(68, Math.min(118, 30 + lines * (fontSize * 1.5)));
   } else if (node.type === "subprocess") {
-    baseW = Math.max(230, Math.min(296, 190 + Math.ceil(labelLen * 0.95)));
+    baseW = Math.max(170, Math.min(225, 134 + Math.ceil(labelLen * 0.9)));
     const charsPerLine = Math.max(
-      20,
-      Math.floor((baseW - 44) / (fontSize * 0.66)),
+      18,
+      Math.floor((baseW - 30) / (fontSize * 0.62)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(56, 26 + lines * (fontSize * 1.56));
+    baseH = Math.max(64, Math.min(115, 24 + lines * (fontSize * 1.5)));
   } else {
-    baseW = Math.max(220, Math.min(294, 185 + Math.ceil(labelLen * 0.9)));
+    baseW = Math.max(165, Math.min(225, 130 + Math.ceil(labelLen * 0.9)));
     const charsPerLine = Math.max(
-      22,
-      Math.floor((baseW - 28) / (fontSize * 0.64)),
+      19,
+      Math.floor((baseW - 18) / (fontSize * 0.62)),
     );
     const lines = computeWrappedLines(labelText, charsPerLine).length;
-    baseH = Math.max(58, 28 + lines * (fontSize * 1.56));
+    baseH = Math.max(62, Math.min(115, 22 + lines * (fontSize * 1.5)));
+  }
+
+  if (ignoreStoredSize) {
+    return { width: baseW, height: baseH };
   }
 
   return {
-    width: Math.max(baseW, node.width || baseW),
-    height: Math.max(baseH, node.height || baseH),
+    width: node.width || baseW,
+    height: node.height || baseH,
   };
 }
 
 /**
- * Get standard dimensions for any BPMN symbol type
+ * Get standard vertical-swimlane dimensions for any BPMN symbol type
  */
 export function getDefaultNodeDimensions(type: FlowNodeType): {
   width: number;
@@ -1498,26 +1518,26 @@ export function getDefaultNodeDimensions(type: FlowNodeType): {
     case "start":
     case "end":
     case "terminator":
-      return { width: 165, height: 54 };
+      return { width: 150, height: 48 };
     case "connector":
-      return { width: 56, height: 56 };
+      return { width: 44, height: 44 };
     case "decision":
     case "gateway":
-      return { width: 185, height: 96 };
+      return { width: 170, height: 84 };
     case "document":
-      return { width: 185, height: 74 };
+      return { width: 180, height: 76 };
     case "data":
     case "datastore":
-      return { width: 185, height: 74 };
+      return { width: 180, height: 78 };
     case "process":
     case "subprocess":
     default:
-      return { width: 195, height: 74 };
+      return { width: 180, height: 74 };
   }
 }
 
 /**
- * Get center X coordinate for each lane based on dynamic total canvas width
+ * Get horizontal center X coordinate for a vertical swimlane column
  */
 export function getLaneXCenter(
   laneId: string,
@@ -1558,17 +1578,15 @@ export function buildConnectionsFromNodes(nodes: FlowNode[]): FlowConnection[] {
       const connId = `conn-${node.id}-${node.targetNoId}-no`;
       if (!existingSet.has(connId)) {
         existingSet.add(connId);
-        const targetNode = nodes.find((n) => n.id === node.targetNoId);
-        const isTargetLeft =
-          targetNode && targetNode.lane === "admin" && node.lane !== "admin";
         connections.push({
           id: connId,
           sourceId: node.id,
           targetId: node.targetNoId,
           label: node.labelNo || "Tidak",
-          sourceHandle: isTargetLeft ? "left" : "right",
-          targetHandle: "top",
-          segmentOffset: 30,
+          sourceHandle: "right",
+          targetHandle: "right",
+          segmentOffset: 28,
+          dashed: true,
         });
       }
     }
@@ -1593,8 +1611,7 @@ export function buildConnectionsFromNodes(nodes: FlowNode[]): FlowConnection[] {
 }
 
 /**
- * Cleanly organizes all nodes across dynamic swimlanes with calculated coordinates and connections.
- * When forceReposition = true, neatly recalculates lane centers and non-overlapping vertical order.
+ * Organizes all nodes cleanly in vertical top-to-bottom swimlane columns.
  */
 export function autoLayoutFlowchart(
   model: FlowchartModel,
@@ -1602,7 +1619,7 @@ export function autoLayoutFlowchart(
 ): FlowchartModel {
   const lanes = getModelLanes(model);
   const laneCount = Math.max(1, lanes.length);
-  const canvasWidth = getFlowchartCanvasWidth(laneCount);
+  const defaultWidth = getFlowchartCanvasWidth(laneCount);
 
   if (!Array.isArray(model.nodes) || model.nodes.length === 0) {
     return {
@@ -1610,30 +1627,134 @@ export function autoLayoutFlowchart(
       lanes,
       nodes: [],
       connections: [],
-      canvasHeight: 620,
-      canvasWidth,
+      canvasHeight: 640,
+      canvasWidth: defaultWidth,
     };
   }
 
-  const startY = 62;
-  const verticalGap = 36;
+  const wasHorizontal = (model as any).orientation === "horizontal";
+  const hasMissingCoords = model.nodes.some(
+    (n) => n.x === undefined || n.y === undefined,
+  );
+  const shouldReposition = forceReposition || wasHorizontal || hasMissingCoords;
 
-  let currentY = startY;
+  if (shouldReposition) {
+    const canvasWidth = defaultWidth;
+    const laneWidth = canvasWidth / laneCount;
+    const headerH = 44;
+    let curY = headerH + 28;
+    const rowGap = 38;
 
+    const placementMap = new Map<
+      string,
+      { laneIdx: number; cx: number; cy: number }
+    >();
+    const updatedNodes: FlowNode[] = model.nodes.map((node) => {
+      const dim = calculateAutoNodeDimensions(node, true);
+      const laneIdxFound = lanes.findIndex((l) => l.id === node.lane);
+      const safeLaneIdx = laneIdxFound >= 0 ? laneIdxFound : 0;
+      const laneLeft = safeLaneIdx * laneWidth;
+      const laneRight = laneLeft + laneWidth;
+      const laneCenterX = (safeLaneIdx + 0.5) * laneWidth;
+
+      const x = Math.max(
+        Math.round(laneLeft + 8),
+        Math.min(
+          Math.round(laneRight - dim.width - 8),
+          Math.round(laneCenterX - dim.width / 2),
+        ),
+      );
+      const y = Math.round(curY);
+      curY += dim.height + rowGap;
+
+      placementMap.set(node.id, {
+        laneIdx: safeLaneIdx,
+        cx: x + dim.width / 2,
+        cy: y + dim.height / 2,
+      });
+
+      return {
+        ...node,
+        subLabel: undefined,
+        x,
+        y,
+        width: dim.width,
+        height: dim.height,
+      };
+    });
+
+    const rawConnections =
+      model.connections !== undefined
+        ? model.connections
+        : buildConnectionsFromNodes(updatedNodes);
+
+    const connections: FlowConnection[] = rawConnections.map((c) => {
+      const srcPlace = placementMap.get(c.sourceId);
+      const tgtPlace = placementMap.get(c.targetId);
+      const isNoBranch =
+        c.dashed || (c.label || "").toLowerCase().includes("tidak");
+
+      if (!srcPlace || !tgtPlace) {
+        return { ...c, waypoints: undefined, segmentOffset: undefined };
+      }
+
+      if (isNoBranch) {
+        const routeLeft = laneCount > 1 && srcPlace.laneIdx === laneCount - 1;
+        return {
+          ...c,
+          sourceHandle: routeLeft ? "left" : "right",
+          targetHandle: routeLeft ? "left" : "right",
+          segmentOffset: 28,
+          dashed: true,
+          waypoints: undefined,
+        };
+      }
+
+      if (tgtPlace.cy >= srcPlace.cy) {
+        return {
+          ...c,
+          sourceHandle: "bottom",
+          targetHandle: "top",
+          segmentOffset: 0,
+          waypoints: undefined,
+        };
+      }
+
+      return {
+        ...c,
+        sourceHandle: "top",
+        targetHandle: "bottom",
+        segmentOffset: 0,
+        waypoints: undefined,
+      };
+    });
+
+    const cleanModel: FlowchartModel = {
+      actors: model.actors,
+      lanes,
+      nodes: updatedNodes,
+      connections,
+      canvasWidth,
+      canvasHeight: Math.max(640, curY + 26),
+    };
+    return cleanModel;
+  }
+
+  const canvasWidth =
+    model.canvasWidth && model.canvasWidth >= 700
+      ? model.canvasWidth
+      : defaultWidth;
   const updatedNodes = model.nodes.map((node) => {
-    const dim = calculateAutoNodeDimensions(node);
+    const dim = calculateAutoNodeDimensions(node, false);
     const laneCenterX = getLaneXCenter(node.lane, lanes, canvasWidth);
-    const calculatedX = Math.round(laneCenterX - dim.width / 2);
-    const calculatedY = currentY;
-    currentY += dim.height + verticalGap;
-
-    const rawX = forceReposition || node.x === undefined ? calculatedX : node.x;
-    const rawY = forceReposition || node.y === undefined ? calculatedY : node.y;
-
-    // Keep safely inside canvas bounds
-    const x = Math.max(10, Math.min(canvasWidth - dim.width - 10, rawX));
-    const y = Math.max(52, rawY);
-
+    const x = Math.max(
+      8,
+      Math.min(
+        canvasWidth - dim.width - 8,
+        Math.round(node.x ?? laneCenterX - dim.width / 2),
+      ),
+    );
+    const y = Math.max(52, Math.round(node.y ?? 72));
     return {
       ...node,
       subLabel: undefined,
@@ -1644,28 +1765,23 @@ export function autoLayoutFlowchart(
     };
   });
 
-  // Preserve explicitly emptied connections arrays (`[]`) when user deletes all arrows!
-  const rawConnections =
+  const maxBottom = Math.max(
+    600,
+    ...updatedNodes.map((n) => (n.y || 0) + (n.height || 74)),
+  );
+  const canvasHeight = Math.max(640, model.canvasHeight || 640, maxBottom + 44);
+  const connections =
     model.connections !== undefined
       ? model.connections
       : buildConnectionsFromNodes(updatedNodes);
 
-  const connections = forceReposition
-    ? rawConnections.map((c) => ({ ...c, waypoints: undefined }))
-    : rawConnections;
-
-  const maxY = Math.max(
-    ...updatedNodes.map((n) => (n.y || 0) + (n.height || 74)),
-    680,
-  );
-
   return {
-    ...model,
+    actors: model.actors,
     lanes,
     nodes: updatedNodes,
     connections,
-    canvasHeight: Math.max(maxY + 80, 720),
     canvasWidth,
+    canvasHeight,
   };
 }
 
@@ -1687,9 +1803,9 @@ export function computeConnectionGeometry(
   effectiveTargetHandle: "top" | "bottom" | "left" | "right";
 } {
   const sw = sourceNode.width || 180;
-  const sh = sourceNode.height || 72;
+  const sh = sourceNode.height || 74;
   const tw = targetNode.width || 180;
-  const th = targetNode.height || 72;
+  const th = targetNode.height || 74;
 
   const sx = sourceNode.x || 0;
   const sy = sourceNode.y || 0;
@@ -1704,26 +1820,15 @@ export function computeConnectionGeometry(
   let effectiveSourceHandle: "top" | "bottom" | "left" | "right" =
     conn.sourceHandle || "bottom";
   if (!conn.sourceHandle) {
-    if (sourceNode.type === "decision" || sourceNode.type === "gateway") {
-      if (conn.label?.toLowerCase().includes("tidak")) {
-        effectiveSourceHandle = tcx >= scx ? "right" : "left";
-      } else {
-        effectiveSourceHandle = "bottom";
-      }
+    if (
+      (sourceNode.type === "decision" || sourceNode.type === "gateway") &&
+      conn.label?.toLowerCase().includes("tidak")
+    ) {
+      effectiveSourceHandle = "right";
+    } else if (Math.abs(tcy - scy) < 18) {
+      effectiveSourceHandle = tcx >= scx ? "right" : "left";
     } else {
-      const outConns = allConnections.filter(
-        (c) => c.sourceId === conn.sourceId,
-      );
-      if (outConns.length > 1) {
-        const idx = outConns.findIndex((c) => c.id === conn.id);
-        effectiveSourceHandle =
-          idx === 0 ? "bottom" : tcx >= scx ? "right" : "left";
-      } else {
-        if (tcy > scy + 35) effectiveSourceHandle = "bottom";
-        else if (tcy < scy - 35) effectiveSourceHandle = "top";
-        else if (tcx > scx) effectiveSourceHandle = "right";
-        else effectiveSourceHandle = "left";
-      }
+      effectiveSourceHandle = tcy >= scy ? "bottom" : "top";
     }
   }
 
@@ -1731,16 +1836,13 @@ export function computeConnectionGeometry(
     conn.targetHandle || "top";
   if (!conn.targetHandle) {
     if (effectiveSourceHandle === "bottom") {
-      effectiveTargetHandle = "top";
+      effectiveTargetHandle = tcy >= sy ? "top" : "bottom";
+    } else if (effectiveSourceHandle === "top") {
+      effectiveTargetHandle = tcy <= sy ? "bottom" : "top";
     } else if (effectiveSourceHandle === "right") {
-      effectiveTargetHandle = ty < sy ? "right" : "top";
-    } else if (effectiveSourceHandle === "left") {
-      effectiveTargetHandle = ty < sy ? "left" : "top";
+      effectiveTargetHandle = tcx >= scx ? "left" : "right";
     } else {
-      if (tcy > scy + 35) effectiveTargetHandle = "top";
-      else if (tcy < scy - 35) effectiveTargetHandle = "bottom";
-      else if (tcx > scx) effectiveTargetHandle = "left";
-      else effectiveTargetHandle = "right";
+      effectiveTargetHandle = tcx <= scx ? "right" : "left";
     }
   }
 
@@ -1765,7 +1867,7 @@ export function computeConnectionGeometry(
   if (outSameEdge.length > 1) {
     const idx = outSameEdge.findIndex((c) => c.id === conn.id);
     if (idx >= 0) {
-      const portOffset = (idx - (outSameEdge.length - 1) / 2) * 26;
+      const portOffset = (idx - (outSameEdge.length - 1) / 2) * 18;
       if (
         effectiveSourceHandle === "top" ||
         effectiveSourceHandle === "bottom"
@@ -1785,7 +1887,7 @@ export function computeConnectionGeometry(
   if (inSameEdge.length > 1) {
     const idx = inSameEdge.findIndex((c) => c.id === conn.id);
     if (idx >= 0) {
-      const portOffset = (idx - (inSameEdge.length - 1) / 2) * 26;
+      const portOffset = (idx - (inSameEdge.length - 1) / 2) * 18;
       if (
         effectiveTargetHandle === "top" ||
         effectiveTargetHandle === "bottom"
@@ -1819,7 +1921,10 @@ export function computeConnectionGeometry(
   } else if (conn.waypoints && conn.waypoints.length > 0) {
     if (conn.waypoints.length === 1) {
       const wp = conn.waypoints[0];
-      if (Math.abs(wp.x - (startPt.x + endPt.x) / 2) > 25) {
+      if (
+        effectiveSourceHandle === "left" ||
+        effectiveSourceHandle === "right"
+      ) {
         pathD = `M ${startPt.x} ${startPt.y} L ${wp.x} ${startPt.y} L ${wp.x} ${endPt.y} L ${endPt.x} ${endPt.y}`;
       } else {
         pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${wp.y} L ${endPt.x} ${wp.y} L ${endPt.x} ${endPt.y}`;
@@ -1839,39 +1944,76 @@ export function computeConnectionGeometry(
       pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${midY} L ${endPt.x} ${midY} L ${endPt.x} ${endPt.y}`;
       midWaypoint = { x: Math.round((startPt.x + endPt.x) / 2), y: midY };
     } else if (
-      effectiveSourceHandle === "right" &&
-      effectiveTargetHandle === "top"
+      effectiveSourceHandle === "top" &&
+      effectiveTargetHandle === "bottom"
     ) {
-      const cornerX = Math.max(startPt.x + 35, endPt.x + 35) + segOffset;
-      const cornerY = endPt.y - 25;
-      pathD = `M ${startPt.x} ${startPt.y} L ${cornerX} ${startPt.y} L ${cornerX} ${cornerY} L ${endPt.x} ${cornerY} L ${endPt.x} ${endPt.y}`;
-      midWaypoint = { x: cornerX, y: Math.round((startPt.y + cornerY) / 2) };
+      const midY = Math.round((startPt.y + endPt.y) / 2) + segOffset;
+      pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${midY} L ${endPt.x} ${midY} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = { x: Math.round((startPt.x + endPt.x) / 2), y: midY };
     } else if (
       effectiveSourceHandle === "right" &&
       effectiveTargetHandle === "right"
     ) {
-      const loopX = Math.max(startPt.x, endPt.x) + 45 + segOffset;
+      const loopX = Math.max(startPt.x, endPt.x) + (28 + Math.abs(segOffset));
       pathD = `M ${startPt.x} ${startPt.y} L ${loopX} ${startPt.y} L ${loopX} ${endPt.y} L ${endPt.x} ${endPt.y}`;
       midWaypoint = { x: loopX, y: Math.round((startPt.y + endPt.y) / 2) };
-    } else if (
-      effectiveSourceHandle === "left" &&
-      effectiveTargetHandle === "top"
-    ) {
-      const cornerX = Math.min(startPt.x - 35, endPt.x - 35) - segOffset;
-      const cornerY = endPt.y - 25;
-      pathD = `M ${startPt.x} ${startPt.y} L ${cornerX} ${startPt.y} L ${cornerX} ${cornerY} L ${endPt.x} ${cornerY} L ${endPt.x} ${endPt.y}`;
-      midWaypoint = { x: cornerX, y: Math.round((startPt.y + cornerY) / 2) };
     } else if (
       effectiveSourceHandle === "left" &&
       effectiveTargetHandle === "left"
     ) {
-      const loopX = Math.min(startPt.x, endPt.x) - 45 - segOffset;
+      const loopX = Math.min(startPt.x, endPt.x) - (28 + Math.abs(segOffset));
       pathD = `M ${startPt.x} ${startPt.y} L ${loopX} ${startPt.y} L ${loopX} ${endPt.y} L ${endPt.x} ${endPt.y}`;
       midWaypoint = { x: loopX, y: Math.round((startPt.y + endPt.y) / 2) };
-    } else {
+    } else if (
+      effectiveSourceHandle === "right" &&
+      effectiveTargetHandle === "left"
+    ) {
       const midX = Math.round((startPt.x + endPt.x) / 2) + segOffset;
       pathD = `M ${startPt.x} ${startPt.y} L ${midX} ${startPt.y} L ${midX} ${endPt.y} L ${endPt.x} ${endPt.y}`;
       midWaypoint = { x: midX, y: Math.round((startPt.y + endPt.y) / 2) };
+    } else if (
+      effectiveSourceHandle === "left" &&
+      effectiveTargetHandle === "right"
+    ) {
+      const midX = Math.round((startPt.x + endPt.x) / 2) + segOffset;
+      pathD = `M ${startPt.x} ${startPt.y} L ${midX} ${startPt.y} L ${midX} ${endPt.y} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = { x: midX, y: Math.round((startPt.y + endPt.y) / 2) };
+    } else if (
+      effectiveSourceHandle === "top" &&
+      effectiveTargetHandle === "top"
+    ) {
+      const loopY = Math.min(startPt.y, endPt.y) - (20 + Math.abs(segOffset));
+      pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${loopY} L ${endPt.x} ${loopY} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = { x: Math.round((startPt.x + endPt.x) / 2), y: loopY };
+    } else if (
+      effectiveSourceHandle === "bottom" &&
+      effectiveTargetHandle === "bottom"
+    ) {
+      const loopY = Math.max(startPt.y, endPt.y) + (20 + Math.abs(segOffset));
+      pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${loopY} L ${endPt.x} ${loopY} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = { x: Math.round((startPt.x + endPt.x) / 2), y: loopY };
+    } else if (
+      (effectiveSourceHandle === "bottom" || effectiveSourceHandle === "top") &&
+      (effectiveTargetHandle === "left" || effectiveTargetHandle === "right")
+    ) {
+      pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${endPt.y} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = {
+        x: Math.round((startPt.x + endPt.x) / 2),
+        y: endPt.y,
+      };
+    } else if (
+      (effectiveSourceHandle === "right" || effectiveSourceHandle === "left") &&
+      (effectiveTargetHandle === "top" || effectiveTargetHandle === "bottom")
+    ) {
+      pathD = `M ${startPt.x} ${startPt.y} L ${endPt.x} ${startPt.y} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = {
+        x: endPt.x,
+        y: Math.round((startPt.y + endPt.y) / 2),
+      };
+    } else {
+      const midY = Math.round((startPt.y + endPt.y) / 2) + segOffset;
+      pathD = `M ${startPt.x} ${startPt.y} L ${startPt.x} ${midY} L ${endPt.x} ${midY} L ${endPt.x} ${endPt.y}`;
+      midWaypoint = { x: Math.round((startPt.x + endPt.x) / 2), y: midY };
     }
   }
 
@@ -1895,12 +2037,12 @@ function escapeXml(str: string): string {
 }
 
 function wrapLabelLines(text: string, maxChars: number): string[] {
-  return computeWrappedLines(text, maxChars).slice(0, 10);
+  return computeWrappedLines(text, maxChars).slice(0, 8);
 }
 
 /**
  * Generates a pure-SVG string (no foreignObject!) from any FlowchartModel
- * so HTML5 Canvas can rasterize per-stage or standalone flowcharts cleanly for Word (.docx) export.
+ * in vertical swimlane column format for crisp Word (.docx) rasterization.
  */
 export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
   svg: string;
@@ -1911,16 +2053,14 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
   const model = autoLayoutFlowchart(rawModel);
   const lanes = getModelLanes(model);
   const laneCount = Math.max(1, lanes.length);
-  const width = getFlowchartCanvasWidth(laneCount);
+  const width = getFlowchartCanvasWidth(model);
+  const headerH = 44;
+  const maxBottom = Math.max(
+    590,
+    ...model.nodes.map((n) => (n.y || 0) + (n.height || 74)),
+  );
+  const height = Math.max(640, model.canvasHeight || 640, maxBottom + 44);
   const laneWidth = width / laneCount;
-  const diagramHeight =
-    model.nodes.length > 0
-      ? Math.max(
-          ...model.nodes.map((n) => (n.y || 0) + (n.height || 74)),
-          model.canvasHeight || 720,
-        ) + 50
-      : 620;
-  const height = diagramHeight;
   const connections = model.connections || [];
 
   const parts: string[] = [];
@@ -1934,29 +2074,43 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
     </marker>
   </defs>`);
 
-  // Swimlane columns & headers
+  // Vertical Swimlane Columns & Top Headers
   lanes.forEach((lane, idx) => {
     const lx = idx * laneWidth;
     parts.push(
-      `<rect x="${lx}" y="42" width="${laneWidth}" height="${diagramHeight - 42}" fill="${lane.bgColor || "#f8fafc"}" fill-opacity="0.25"/>`,
+      `<rect x="${lx}" y="${headerH}" width="${laneWidth}" height="${height - headerH}" fill="${lane.bgColor || "#f8fafc"}" fill-opacity="0.22"/>`,
     );
     parts.push(
-      `<rect x="${lx}" y="0" width="${laneWidth}" height="42" fill="${lane.bgColor || "#f1f5f9"}" stroke="#cbd5e1" stroke-width="1"/>`,
+      `<rect x="${lx}" y="0" width="${laneWidth}" height="${headerH}" fill="${lane.bgColor || "#f1f5f9"}" stroke="#94a3b8" stroke-width="1"/>`,
     );
     parts.push(
       `<rect x="${lx}" y="0" width="${laneWidth}" height="4" fill="${lane.color || "#0f766e"}"/>`,
     );
-    parts.push(
-      `<text x="${lx + laneWidth / 2}" y="25" text-anchor="middle" fill="${lane.color || "#1e293b"}" font-size="12" font-weight="700" letter-spacing="0.5">${escapeXml(`${idx + 1}. ${lane.name.toUpperCase()}`)}</text>`,
-    );
+
     if (idx > 0) {
       parts.push(
-        `<line x1="${lx}" y1="0" x2="${lx}" y2="${diagramHeight}" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4 3"/>`,
+        `<line x1="${lx}" y1="${headerH}" x2="${lx}" y2="${height}" stroke="#cbd5e1" stroke-width="1" stroke-dasharray="5 4"/>`,
       );
     }
+
+    const headerLines = computeWrappedLines(
+      lane.name.toUpperCase(),
+      Math.max(18, Math.floor(laneWidth / 8.5)),
+    ).slice(0, 2);
+    const lineH = 12;
+    const startY = headerH / 2 - ((headerLines.length - 1) * lineH) / 2 + 4;
+    headerLines.forEach((line, lIdx) => {
+      parts.push(
+        `<text x="${lx + laneWidth / 2}" y="${startY + lIdx * lineH}" text-anchor="middle" fill="${lane.color || "#1e293b"}" font-size="10.5" font-weight="700">${escapeXml(line)}</text>`,
+      );
+    });
   });
+
   parts.push(
-    `<line x1="0" y1="42" x2="${width}" y2="42" stroke="#94a3b8" stroke-width="1.5"/>`,
+    `<line x1="0" y1="${headerH}" x2="${width}" y2="${headerH}" stroke="#64748b" stroke-width="1.5"/>`,
+  );
+  parts.push(
+    `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="#64748b" stroke-width="1.5"/>`,
   );
 
   // Connections
@@ -1973,7 +2127,7 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
     const dashAttr = conn.dashed ? ` stroke-dasharray="5,4"` : "";
     const strokeCol = conn.color || "#334155";
     parts.push(
-      `<path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="2"${dashAttr} marker-end="url(#docx-arrow)"/>`,
+      `<path d="${pathD}" fill="none" stroke="${strokeCol}" stroke-width="1.8"${dashAttr} marker-end="url(#docx-arrow)"/>`,
     );
     if (conn.label) {
       const lbl = conn.label;
@@ -1982,19 +2136,19 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
       const badgeBg = isNo ? "#fff1f2" : isYes ? "#ecfdf5" : "#ffffff";
       const badgeStroke = isNo ? "#fda4af" : isYes ? "#6ee7b7" : "#cbd5e1";
       const badgeText = isNo ? "#be123c" : isYes ? "#065f46" : "#334155";
-      const bw = Math.max(36, lbl.length * 6.5 + 16);
+      const bw = Math.max(32, lbl.length * 6.5 + 14);
       parts.push(
-        `<rect x="${midWaypoint.x - bw / 2}" y="${midWaypoint.y - 10}" width="${bw}" height="20" rx="10" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1"/>`,
+        `<rect x="${midWaypoint.x - bw / 2}" y="${midWaypoint.y - 9}" width="${bw}" height="18" rx="9" fill="${badgeBg}" stroke="${badgeStroke}" stroke-width="1"/>`,
       );
       parts.push(
-        `<text x="${midWaypoint.x}" y="${midWaypoint.y + 3.5}" text-anchor="middle" fill="${badgeText}" font-size="10" font-weight="700">${escapeXml(lbl)}</text>`,
+        `<text x="${midWaypoint.x}" y="${midWaypoint.y + 3.5}" text-anchor="middle" fill="${badgeText}" font-size="9.5" font-weight="700">${escapeXml(lbl)}</text>`,
       );
     }
   });
 
   // Nodes
   model.nodes.forEach((node) => {
-    const w = node.width || 220;
+    const w = node.width || 180;
     const h = node.height || 74;
     const x = node.x || 0;
     const y = node.y || 0;
@@ -2004,70 +2158,70 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
       node.type === "document" ||
       node.type === "datastore"
         ? 10
-        : 10.5);
-    const pxFont = Math.round(fs * 1.25);
+        : 11);
+    const pxFont = Math.max(10.5, Math.round(fs * 1.25));
     const cx = x + w / 2;
     const cy = y + h / 2;
     let textColor = "#0f172a";
     let fontWeight = "700";
-    let maxChars = Math.max(22, Math.floor((w - 28) / (pxFont * 0.54)));
+    let maxChars = Math.max(18, Math.floor((w - 18) / (pxFont * 0.52)));
 
     if (node.type === "start" || node.type === "terminator") {
       parts.push(
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#ecfdf5" stroke="#059669" stroke-width="2.2"/>`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>`,
       );
       textColor = "#064e3b";
-      maxChars = Math.max(16, Math.floor((w - 34) / (pxFont * 0.56)));
+      maxChars = Math.max(14, Math.floor((w - 22) / (pxFont * 0.54)));
     } else if (node.type === "end") {
       parts.push(
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#fff1f2" stroke="#0f172a" stroke-width="3.8"/>`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" ry="${h / 2}" fill="#fff1f2" stroke="#0f172a" stroke-width="3.5"/>`,
       );
       textColor = "#4c0519";
       fontWeight = "900";
-      maxChars = Math.max(16, Math.floor((w - 34) / (pxFont * 0.56)));
+      maxChars = Math.max(14, Math.floor((w - 22) / (pxFont * 0.54)));
     } else if (node.type === "decision" || node.type === "gateway") {
       parts.push(
-        `<polygon points="${cx},${y + 3} ${x + w - 3},${cy} ${cx},${y + h - 3} ${x + 3},${cy}" fill="#fffbeb" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>`,
+        `<polygon points="${cx},${y + 2} ${x + w - 2},${cy} ${cx},${y + h - 2} ${x + 2},${cy}" fill="#fffbeb" stroke="#d97706" stroke-width="2" stroke-linejoin="round"/>`,
       );
       textColor = "#451a03";
-      maxChars = Math.max(14, Math.floor((w - 72) / (pxFont * 0.58)));
+      maxChars = Math.max(12, Math.floor((w - 50) / (pxFont * 0.55)));
     } else if (node.type === "document") {
       parts.push(
-        `<path d="M ${x + 2} ${y + 2} L ${x + w - 2} ${y + 2} L ${x + w - 2} ${y + h - 12} Q ${x + w * 0.75} ${y + h - 20} ${x + w * 0.5} ${y + h - 12} T ${x + 2} ${y + h - 12} Z" fill="#faf5ff" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>`,
+        `<path d="M ${x + 2} ${y + 2} L ${x + w - 2} ${y + 2} L ${x + w - 2} ${y + h - 10} Q ${x + w * 0.75} ${y + h - 18} ${x + w * 0.5} ${y + h - 10} T ${x + 2} ${y + h - 10} Z" fill="#faf5ff" stroke="#7c3aed" stroke-width="2" stroke-linejoin="round"/>`,
       );
       textColor = "#3b0764";
-      maxChars = Math.max(20, Math.floor((w - 32) / (pxFont * 0.55)));
+      maxChars = Math.max(18, Math.floor((w - 20) / (pxFont * 0.53)));
     } else if (node.type === "datastore" || node.type === "data") {
       parts.push(
-        `<path d="M ${x + 3} ${y + 14} C ${x + 3} ${y + 6}, ${x + w - 3} ${y + 6}, ${x + w - 3} ${y + 14} L ${x + w - 3} ${y + h - 14} C ${x + w - 3} ${y + h - 6}, ${x + 3} ${y + h - 6}, ${x + 3} ${y + h - 14} Z" fill="#f0f9ff" stroke="#0284c7" stroke-width="2.5"/>`,
+        `<path d="M ${x + 2} ${y + 11} C ${x + 2} ${y + 4}, ${x + w - 2} ${y + 4}, ${x + w - 2} ${y + 11} L ${x + w - 2} ${y + h - 11} C ${x + w - 2} ${y + h - 4}, ${x + 2} ${y + h - 4}, ${x + 2} ${y + h - 11} Z" fill="#f0f9ff" stroke="#0284c7" stroke-width="2"/>`,
       );
       parts.push(
-        `<path d="M ${x + 3} ${y + 14} C ${x + 3} ${y + 22}, ${x + w - 3} ${y + 22}, ${x + w - 3} ${y + 14}" fill="none" stroke="#0284c7" stroke-width="2.5"/>`,
+        `<path d="M ${x + 2} ${y + 11} C ${x + 2} ${y + 18}, ${x + w - 2} ${y + 18}, ${x + w - 2} ${y + 11}" fill="none" stroke="#0284c7" stroke-width="2"/>`,
       );
       textColor = "#082f49";
-      maxChars = Math.max(20, Math.floor((w - 32) / (pxFont * 0.55)));
+      maxChars = Math.max(18, Math.floor((w - 20) / (pxFont * 0.53)));
     } else if (node.type === "subprocess") {
       parts.push(
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ry="12" fill="#eef2ff" stroke="#4338ca" stroke-width="2.2"/>`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" ry="10" fill="#eef2ff" stroke="#4338ca" stroke-width="2"/>`,
       );
       parts.push(
-        `<line x1="${x + 10}" y1="${y + 4}" x2="${x + 10}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
+        `<line x1="${x + 9}" y1="${y + 4}" x2="${x + 9}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
       );
       parts.push(
-        `<line x1="${x + w - 10}" y1="${y + 4}" x2="${x + w - 10}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
+        `<line x1="${x + w - 9}" y1="${y + 4}" x2="${x + w - 9}" y2="${y + h - 4}" stroke="#818cf8" stroke-width="1.4"/>`,
       );
       textColor = "#1e1b4b";
-      maxChars = Math.max(20, Math.floor((w - 42) / (pxFont * 0.55)));
+      maxChars = Math.max(17, Math.floor((w - 30) / (pxFont * 0.53)));
     } else {
       parts.push(
-        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" ry="12" fill="#ffffff" stroke="#334155" stroke-width="2.2"/>`,
+        `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="10" ry="10" fill="#ffffff" stroke="#1e293b" stroke-width="2"/>`,
       );
       textColor = "#0f172a";
-      maxChars = Math.max(22, Math.floor((w - 28) / (pxFont * 0.54)));
+      maxChars = Math.max(18, Math.floor((w - 18) / (pxFont * 0.52)));
     }
 
     const lines = wrapLabelLines(node.label, maxChars);
-    const lineHeight = pxFont + 4;
+    const lineHeight = pxFont + 3;
     const totalTextHeight = lines.length * lineHeight;
     const verticalCenter =
       node.type === "document"
@@ -2082,11 +2236,6 @@ export function buildFlowchartSvgMarkupForModel(rawModel: FlowchartModel): {
       );
     });
   });
-
-  // Outer frame border matching container border
-  parts.push(
-    `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" fill="none" stroke="#94a3b8" stroke-width="1.5"/>`,
-  );
 
   parts.push(`</svg>`);
   return { svg: parts.join(""), width, height, model };

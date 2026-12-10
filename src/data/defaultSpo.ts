@@ -1,38 +1,58 @@
-import { SpoDocument } from "../types/spo";
+import { SpoDocument } from '../types/spo';
 
 export const BLANK_SPO_TEMPLATE: SpoDocument = {
-  judulSpo: "",
+  jenisSpo: 'klinis',
+  judulSpo: '',
   metadata: {
-    institusi: "RUMAH SAKIT SEMEN GRESIK",
-    noDokumen: "",
-    noRevisi: "",
-    tanggalTerbit: "",
-    kepalaRumahSakit: "",
-    kepalaRumahSakitJabatan: "",
+    institusi: 'RUMAH SAKIT SEMEN GRESIK',
+    noDokumen: '',
+    noRevisi: '',
+    tanggalTerbit: '',
+    kodeFormulir: '',
+    revisiFormulir: '',
+    kepalaRumahSakit: '',
+    kepalaRumahSakitJabatan: '',
     drafter: {
-      nama: "",
-      jabatan: "",
+      nama: '',
+      jabatan: '',
     },
     creator: {
-      nama: "",
-      jabatan: "",
+      nama: '',
+      jabatan: '',
     },
     reviewer: {
-      nama: "",
-      jabatan: "",
+      nama: '',
+      jabatan: '',
     },
   },
   pengertian: {
+    definisiNarasi: '',
     definisi: [],
     ruangLingkup: {
-      pengantar: "",
+      pengantar: '',
       unitList: [],
+      penutup: '',
     },
   },
+  tujuanUmum: '',
+  tujuanKhusus: [],
   tujuan: [],
   kebijakan: {
+    pedoman: [],
     ketentuan: [],
     riskRegister: [],
+  },
+  persiapan: {
+    persiapanPasien: [],
+    persiapanPetugas: {
+      pengantar: '',
+      daftarPetugas: [],
+      catatanTambahan: '',
+      tabelKompetensiTitle: '',
+      tabelKompetensi: [],
+    },
+    persiapanTempat: [],
+    persiapanAlkes: [],
   },
   prosedur: [],
   tanggungJawabUnit: [],
@@ -43,301 +63,370 @@ export const BLANK_SPO_TEMPLATE: SpoDocument = {
 };
 
 export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
-  judulSpo:
-    "PENCEGAHAN TIDAK LAYAK BAYAR (TLB) KLAIM LAYANAN DI ANTARA TINDAKAN REHABILITASI MEDIK PADA PASIEN TANGGUNGAN BPJS KESEHATAN",
+  jenisSpo: 'klinis',
+  judulSpo: 'TRANSFER PASIEN DI DALAM RUMAH SAKIT',
   metadata: {
-    institusi: "RUMAH SAKIT SEMEN GRESIK",
-    noDokumen: "QAP/102341/770",
-    noRevisi: "0",
-    tanggalTerbit: "23 Oktober 2026",
-    kepalaRumahSakit: "dr. Tolib Bahasuan",
-    kepalaRumahSakitJabatan: "Kepala Rumah Sakit",
+    institusi: 'RUMAH SAKIT SEMEN GRESIK',
+    noDokumen: 'QAP/102400/772',
+    noRevisi: '6',
+    tanggalTerbit: '30 Nopember 2026',
+    kodeFormulir: 'QAR/101800/054',
+    revisiFormulir: 'Revisi 5/21-07-2023',
+    kepalaRumahSakit: 'dr. Tolib Bahasuan',
+    kepalaRumahSakitJabatan: 'Kepala Rumah Sakit Semen Gresik',
     drafter: {
-      nama: "Hana Thriesminarsih, S.Kes",
-      jabatan: "Karu Rehabilitasi Medik",
+      nama: 'Wiwin Kristiana, S.Kep.,Ns',
+      jabatan: 'Asman Pengembangan Layanan Keperawatan',
     },
     creator: {
-      nama: "dr. Achmad Farid, Sp.KFR",
-      jabatan: "Ka. Instalasi Rehabilitasi medik",
+      nama: 'Ernawati, S.Kep.,Ners',
+      jabatan: 'Pgs. Manajer Pengembangan Layanan & Mutu Keperawatan',
     },
     reviewer: {
-      nama: "Nanang Judianto, SE",
-      jabatan: "Pgs. Manajer SMI",
+      nama: 'Nanang Judianto, S.E',
+      jabatan: 'Pgs. Manajer Sistem Manajemen & Inovasi',
     },
   },
   pengertian: {
-    definisi: [
-      {
-        istilah: "Tidak Layak Bayar (TLB)",
-        penjelasan:
-          "Status penolakan atau diskualifikasi pembayaran klaim secara permanen oleh BPJS Kesehatan akibat ketidaksesuaian administrasi, fragmentasi pelayanan, indikasi medis, atau pelanggaran regulasi penjaminan yang berujung pada potensi pengembalian dana pasca-audit.",
-      },
-      {
-        istilah: "Poli di Antara Tindakan Rehabilitasi Medik",
-        penjelasan:
-          "Kunjungan rawat jalan pasien ke Poliklinik Induk/Spesialis (seperti Spesialis Bedah Ortopedi, Saraf, Anak, atau Spesialis lainnya) yang dilakukan di sela-sela atau di tengah rangkaian sesi siklus pelayanan Rehabilitasi Medik/Fisioterapi yang belum tuntas, yang berpotensi dianggap pemecahan episode rawat jalan (fragmentasi klaim) oleh BPJS Kesehatan.",
-      },
-      {
-        istilah: "Rangkaian Paket Pelayanan Rehabilitasi Medik",
-        penjelasan:
-          "Rangkaian sesi terapi terencana (umumnya terdiri dari siklus berkala, misalnya 6 kali tindakan terapi fisioterapi/terapi okupasi/wicara) yang diresepkan dan dievaluasi oleh Dokter Spesialis Kedokteran Fisik dan Rehabilitasi (Sp.KFR) dalam kurun waktu siklus penjaminan.",
-      },
-      {
-        istilah: "Kartu Kendali Terapi (Kartu Kuning/Riwayat Terapi)",
-        penjelasan:
-          "Dokumen fisik atau penanda elektronik yang mencatat riwayat pelaksanaan sesi terapi pasien secara berurutan sebagai bukti jumlah tindakan yang telah dijalani dan sisa terapi yang belum diselesaikan.",
-      },
-      {
-        istilah: "Penanda Khusus Rujukan Terapi",
-        penjelasan:
-          "Tanda fisik (berupa stiker, cap, atau paraf validasi) pada surat pengantar rujukan/berkas pasien yang menandakan bahwa pasien sedang aktif dalam rangkaian tindakan Rehabilitasi Medik.",
-      },
-      {
-        istilah: "Surat Rencana Kontrol (Surat Pemesanan Kontrol)",
-        penjelasan:
-          "Dokumen legalitas kelayakan penjaminan kontrol ulang pasien ke dokter spesialis yang telah terbit pada sistem, yang tanggal kunjungannya dapat dijadwalkan ulang/dimundurkan secara sah apabila program terapi belum terselesaikan.",
-      },
-      {
-        istilah: "SIMRS NUHA V3",
-        penjelasan:
-          "Sistem Informasi Manajemen Rumah Sakit yang terintegrasi secara bridging dengan sistem BPJS Kesehatan untuk proses admisi, rekam medis elektronik, jadwal kontrol, pencatatan tindakan, serta verifikasi kelayakan klaim.",
-      },
-      {
-        istilah: "Kasus Khusus Obat Rutin",
-        penjelasan:
-          "Kondisi klinis tertentu (seperti pasien pediatrik/anak dengan hipotiroid kongenital, penyakit kronis tertentu, atau kebutuhan obat rutin) yang memerlukan evaluasi dokter penanggung jawab pelayanan (DPJP) tanpa boleh terputus regimen obatnya, meskipun rangkaian terapinya belum genap mencapai target siklus.",
-      },
-    ],
+    definisiNarasi:
+      'Transfer pasien adalah proses pemindahan pasien dari satu unit pelayanan ke unit pelayanan atau ruang lain di lingkungan rumah sakit untuk menjamin kesinambungan pelayanan kesehatan sesuai kondisi klinis pasien, dengan memperhatikan keselamatan pasien dan tingkat risiko selama proses transfer.',
+    definisi: [],
     ruangLingkup: {
       pengantar:
-        "Prosedur ini berlaku di lingkungan Rumah Sakit Semen Gresik. Prosedur ini mengikat seluruh unit pelayanan yang terlibat dalam rantai alur pasien Rehabilitasi Medik, meliputi:",
+        'SPO ini mengatur seluruh rangkaian proses transfer pasien di lingkungan Rumah Sakit Semen Gresik, meliputi:',
       unitList: [
-        "Tempat Pendaftaran Pasien Rawat Jalan (TPPRJ) & Operator Anjungan Pendaftaran Mandiri (APM).",
-        "Instalasi Rehabilitasi Medik (Fisioterapi, Terapi Okupasi, Terapi Wicara).",
-        "Poliklinik Spesialis (Ortopedi, Bedah, Saraf, Anak, Penyakit Dalam, dll.).",
-        "Instalasi Rekam Medis & Tim Koder Casemix.",
-        "Tim Pengelolaan JKN / Verifikator Internal.",
-        "Unit Manajemen Risiko.",
+        'Persiapan pasien, petugas, tempat, serta alat kesehatan dan bahan medis habis pakai.',
+        'Koordinasi dan penilaian kondisi klinis pasien sebelum transfer.',
+        'Penetapan derajat risiko transfer dan kebutuhan petugas pendamping.',
+        'Pelaksanaan pemindahan dan pemantauan kondisi pasien selama transfer.',
+        'Penanganan kondisi kegawatdaruratan selama proses transfer.',
+        'Serah terima pasien menggunakan komunikasi efektif metode SBAR.',
+        'Dokumentasi dan pengalihan tanggung jawab pelayanan kepada petugas penerima.',
       ],
+      penutup:
+        'SPO berlaku untuk transfer pasien antar unit pelayanan di lingkungan rumah sakit, termasuk Instalasi Rawat Jalan, Instalasi Gawat Darurat, Instalasi Rawat Inap, ICU, Cathlab, dan Instalasi Bedah Sentral.',
     },
   },
-  tujuan: [
-    {
-      judulTujuan: "Mencegah Penolakan Klaim (Zero TLB)",
-      deskripsi:
-        "Menghilangkan risiko timbulnya status klaim Tidak Layak Bayar (TLB) akibat kunjungan rawat jalan poli spesialis yang bertabrakan dengan siklus paket tindakan Rehabilitasi Medik.",
-    },
-    {
-      judulTujuan: "Menghilangkan Potensi Pengembalian Dana Pasca-Audit",
-      deskripsi:
-        "Menjaga kepatuhan regulasi BPJS guna mengeliminasi temuan Verifikasi Pasca Klaim (VPK) dan audit yang berujung pada sanksi pemotongan arus kas (cashflow).",
-    },
-    {
-      judulTujuan: "Menjamin Kepastian dan Keteraturan Pelayanan Pasien",
-      deskripsi:
-        "Memastikan pasien menyelesaikan program terapi fisik secara teratur dan tuntas tanpa mengalami pembatalan berkas atau penolakan penjaminan saat kontrol dokter spesialis.",
-    },
-    {
-      judulTujuan: "Mengoptimalkan Sinkronisasi Data Hulu",
-      deskripsi:
-        "Mengintegrasikan rekam jejak terapi pada kartu kendali, berkas rujukan fisik, dan sistem SIMRS NUHA V3 sehingga proses verifikasi dapat ditelusuri (traceable) secara transparan.",
-    },
+  tujuanUmum:
+    'Menjamin proses transfer pasien berlangsung aman, terencana, tepat waktu, dan sesuai kondisi klinis pasien untuk menjaga kesinambungan pelayanan serta keselamatan pasien selama proses pemindahan antarunit pelayanan rumah sakit.',
+  tujuanKhusus: [
+    'Mencegah kejadian tidak diharapkan, perburukan kondisi, terputusnya terapi, jatuh, cedera, maupun kehilangan alat medis selama proses transfer.',
+    'Menetapkan derajat risiko transfer sebagai dasar pemilihan alat transportasi, kebutuhan monitoring, dan petugas pendamping.',
+    'Menjamin kesiapan pasien, petugas, tempat penerimaan, dan peralatan sebelum transfer dilakukan.',
+    'Menjamin komunikasi efektif dan serah terima klinis antara petugas pengirim dan petugas penerima.',
+    'Menjamin seluruh proses transfer terdokumentasi secara lengkap, benar, dan dapat ditelusuri.',
   ],
+  tujuan: [],
   kebijakan: {
+    pedoman: [
+      'SK Kepala Rumah Sakit Nomor : 189/Kpts/Ka.RSSG/2025 Tentang Pedoman Pelayanan Keperawatan Rumah Sakit Semen Gresik.',
+    ],
     ketentuan: [
-      "Prinsip Pencegahan di Hulu: Pengendalian risiko penjaminan BPJS wajib diselesaikan di titik pendaftaran dan ruang pelayanan, bukan diselesaikan saat berkas sudah terkirim ke BPJS Kesehatan.",
-      "Kewajiban Identifikasi Penanda Pasien Terapi: Setiap pasien yang sedang menjalani program tindakan di Instalasi Rehabilitasi Medik wajib memiliki penanda fisik berupa stempel/label khusus pada surat rujukan/pengantar serta membawa Kartu Kendali Terapi (Kartu Kuning).",
-      "Penyelesaian Rangkaian Sesi Terapi: Pasien yang teridentifikasi masih memiliki sisa kuota sesi terapi (belum genap 6 kali atau belum tuntas masa siklusnya) diwajibkan menyelesaikan seluruh sisa tindakan terapinya terlebih dahulu sebelum mendaftar kontrol ke Poliklinik Spesialis asal rujukan.",
-      "Legalisasi Pergeseran Jadwal Kontrol Dokter: Petugas Loket/Admisi diperbolehkan dan berwenang memundurkan tanggal jadwal kontrol pada Surat Rencana Kontrol yang telah terbit di sistem SIMRS/V-Claim agar sisa sesi terapi pasien dapat diselesaikan terlebih dahulu, tanpa membatalkan surat rujukan utama.",
-      "Protokol Khusus Pasien Terapi Obat Rutin: Pengecualian jadwal kontrol di tengah terapi diperbolehkan khusus untuk kasus klinis tertentu (misal: anak dengan hipotiroid, gangguan neurologi, atau penyakit kronis yang membutuhkan kelanjutan obat rutin) dengan catatan wajib disertai catatan asesmen klinis tertulis oleh DPJP pada SIMRS NUHA.",
-      "Larangan Registrasi Ganda Non-SOP: Petugas loket pendaftaran dan operator APM dilarang menerbitkan nomor antrean pendaftaran ke Poli Spesialis bagi pasien terapi aktif tanpa memeriksa status penyelesaian riwayat terapi.",
+      'Setiap transfer pasien harus berdasarkan kebutuhan pelayanan dan kondisi klinis pasien.',
+      'Transfer pasien dilaksanakan setelah dilakukan pengkajian kondisi klinis dan penilaian kesiapan pasien oleh petugas yang berwenang bersama dokter jaga.',
+      'Setiap pasien yang akan ditransfer wajib diidentifikasi menggunakan minimal dua identitas, yaitu nama lengkap dan tanggal lahir.',
+      'Derajat risiko transfer ditetapkan oleh PJ Shift bersama dokter jaga berdasarkan kondisi klinis pasien.',
+      'Pemilihan alat transportasi, petugas pendamping, dan peralatan monitoring harus disesuaikan dengan derajat risiko transfer pasien.',
+      'Pasien yang mengalami perburukan kondisi sebelum transfer harus mendapatkan stabilisasi terlebih dahulu dan transfer ditunda sampai dinyatakan memungkinkan oleh dokter.',
+      'Selama proses transfer harus dilakukan pemantauan kondisi pasien sesuai kebutuhan klinis.',
+      'Apabila terjadi kegawatdaruratan selama transfer, petugas wajib melakukan tindakan kegawatdaruratan dan mengaktifkan Code Blue melalui pesawat telepon 6000.',
+      'Serah terima pasien wajib dilakukan secara langsung antara petugas pengirim dan petugas penerima menggunakan metode SBAR.',
+      'Tanggung jawab pelayanan pasien beralih kepada petugas penerima setelah proses serah terima selesai.',
+      'Seluruh proses transfer wajib didokumentasikan dalam Formulir Transfer Pasien/Handover di SIMRS dan rekam medis pasien.',
     ],
     riskRegister: [
       {
-        kode: "R1",
-        proses: "Pendaftaran Rawat Jalan di Loket / APM",
-        namaRisiko: "Pendaftaran Lolos Tanpa Skrining Terapi",
+        kode: 'R-1',
+        proses: 'Penilaian Derajat Transfer',
+        namaRisiko: 'Salah Klasifikasi Risiko',
         deskripsiRisiko:
-          "Pasien yang sedang aktif fisioterapi mendaftar ke Poli Spesialis tanpa diketahui petugas loket.",
+          'Kegagalan mengidentifikasi risiko pasien yang menyebabkan ketidakcukupan personel pendamping.',
         mitigasi: [
-          "Tempelkan stiker/stempel penanda terapi pada surat rujukan.",
-          "Wajibkan verifikasi fisik Kartu Kuning terapi.",
-          "Konfigurasi notifikasi riwayat terapi pada modul APM/SIMRS NUHA.",
+          'Penggunaan checklist derajat risiko terstandar',
+          'Supervisi oleh kepala ruangan atau dokter senior',
         ],
       },
       {
-        kode: "R2",
-        proses: "Penjadwalan Kontrol Dokter Spesialis",
-        namaRisiko: "Tumpang Tindih Jadwal (Overlap) Pelayanan",
+        kode: 'R-2',
+        proses: 'Pelaksanaan Transfer',
+        namaRisiko: 'Diskoneksi Alat Medis',
         deskripsiRisiko:
-          "Tanggal kontrol ke DPJP mendahului penyelesaian sesi ke-6 fisioterapi.",
+          'Lepasnya akses infus, kateter, atau selang oksigen selama proses pemindahan.',
         mitigasi: [
-          "Berdayakan wewenang petugas loket untuk menggeser (mundur) tanggal rencana kontrol.",
-          "Edukasi pasien mengenai keabsahan surat kontrol yang dapat disesuaikan.",
+          'Pengecekan fisik akses sebelum berangkat',
+          'Pemasangan alat medis dengan teknik fiksasi yang benar',
         ],
       },
       {
-        kode: "R3",
-        proses: "Pelayanan Pasien Khusus (Pediatrik / Obat Rutin)",
-        namaRisiko: "Pasien Terputus Obat Akibat Terhambat Skrining",
-        deskripsiRisiko:
-          "Pasien anak/hipotiroid tidak diloloskan kontrol sehingga obat rutin habis.",
+        kode: 'R-3',
+        proses: 'Serah Terima',
+        namaRisiko: 'Kegagalan Komunikasi SBAR',
+        deskripsiRisiko: 'Informasi klinis penting tidak tersampaikan kepada unit penerima.',
         mitigasi: [
-          "Tetapkan protokol jalur khusus (fast-track exception) bagi diagnosa obat rutin.",
-          "DPJP wajib mencantumkan alasan klinis kebutuhan obat pada resume SIMRS.",
+          'Wajib menggunakan formulir serah terima SBAR',
+          'Verifikasi ulang oleh unit penerima sebelum DPJP/Perawat pengirim meninggalkan ruangan',
         ],
       },
       {
-        kode: "R4",
-        proses: "Sinkronisasi Berkas Rekam Medis Elektronik",
-        namaRisiko: "Berkas Asesmen & Penunjang Tidak Sinkron",
-        deskripsiRisiko:
-          "Catatan terapi di Rehab Medik tidak terhubung dengan asesmen poliklinik asal.",
+        kode: 'R-4',
+        proses: 'Transportasi',
+        namaRisiko: 'Pasien Jatuh',
+        deskripsiRisiko: 'Pasien jatuh dari brankar akibat pengaman tidak terpasang.',
         mitigasi: [
-          "Pemeriksaan silang (cross-check) harian data RME oleh Petugas RM dan Coder.",
-          "Koordinasi langsung antar-petugas jika data belum lengkap.",
+          'Wajib memasang side rail brankar',
+          'Melakukan pengkajian risiko jatuh sebelum transfer',
+        ],
+      },
+    ],
+  },
+  persiapan: {
+    persiapanPasien: [
+      {
+        teks: 'Memberikan penjelasan kepada pasien dan/atau keluarga mengenai maksud, tujuan, serta prosedur transfer yang akan dilakukan.',
+      },
+      {
+        teks: 'Melakukan pengkajian kondisi pasien sebelum transfer, meliputi:',
+        subPoin: [
+          'Tingkat kesadaran.',
+          'Tanda-tanda vital.',
+          'Status pernapasan.',
+          'Status sirkulasi.',
+          'Kondisi klinis lainnya sesuai kebutuhan.',
         ],
       },
       {
-        kode: "R5",
-        proses: "Pengajuan Klaim ke BPJS Kesehatan",
-        namaRisiko: "Terbit Status TLB / Temuan Pasca-Audit",
-        deskripsiRisiko:
-          "Berkas klaim rawat jalan ditolak verifikator BPJS karena dinilai fragmentasi kunjungan.",
-        mitigasi: [
-          "Skrining Pra-Klaim (Pre-Claim Screening) oleh Tim Casemix.",
-          "Audit sampling berkala kepatuhan SPO bersama SPI.",
-        ],
+        teks: 'Memastikan terapi, akses intravena, oksigen, kateter, dan alat medis lainnya dalam kondisi aman apabila digunakan.',
       },
+      {
+        teks: 'Memastikan posisi pasien aman dan nyaman sesuai kondisi klinis.',
+      },
+      {
+        teks: 'Memastikan kondisi pasien memungkinkan untuk dilakukan transfer.',
+      },
+    ],
+    persiapanPetugas: {
+      pengantar:
+        'Menyiapkan petugas berdasarkan kondisi klinis dan derajat risiko transfer pasien, meliputi:',
+      daftarPetugas: [
+        'Dokter jaga.',
+        'Perawat atau bidan sesuai jenjang kompetensi dan kewenangan klinis.',
+      ],
+      catatanTambahan:
+        'Helper yang telah mendapatkan pelatihan Bantuan Hidup Dasar (BHD) sesuai kebutuhan.',
+      tabelKompetensiTitle: 'Ketentuan kompetensi petugas berdasarkan derajat transfer:',
+      tabelKompetensi: [
+        {
+          derajat: '0',
+          klasifikasi: 'Risiko minimal',
+          kriteriaPasien:
+            'Pasien yang kebutuhan pelayanannya dapat dipenuhi di ruang rawat inap biasa, meliputi penyakit ringan, cedera tunggal ringan, cedera ekstremitas ringan, dan pasien selain kriteria derajat I, II, dan III.',
+          petugasPendamping: 'Helper terlatih BHD; Perawat PK I apabila diperlukan.',
+        },
+        {
+          derajat: 'I',
+          klasifikasi: 'Risiko rendah',
+          kriteriaPasien:
+            'Pasien dengan kondisi klinis stabil tetapi membutuhkan bantuan atau pemantauan sederhana, misalnya oksigen nasal atau infus.',
+          petugasPendamping:
+            'Perawat PK I, diutamakan PK II, yang memiliki kompetensi BHD, pemberian oksigen, pemantauan tanda-tanda vital, dan pengenalan tanda perburukan kondisi pasien.',
+        },
+        {
+          derajat: 'II',
+          klasifikasi: 'Risiko sedang',
+          kriteriaPasien:
+            'Pasien berisiko mengalami perburukan dan membutuhkan observasi ketat atau intervensi selama transfer.',
+          petugasPendamping:
+            'Perawat PK III yang kompeten menangani pasien dengan kondisi kompleks, pemantauan ECG, penggunaan peralatan emergensi, dan pelatihan kegawatdaruratan. Dokter apabila terdapat indikasi klinis.',
+        },
+        {
+          derajat: 'III',
+          klasifikasi: 'Risiko tinggi/kritis',
+          kriteriaPasien:
+            'Pasien dengan kondisi klinis tidak stabil/kritis, membutuhkan pemantauan ketat, peralatan khusus, atau bantuan hidup lanjut.',
+          petugasPendamping:
+            'Dokter yang kompeten dalam penanganan pasien kritis dan Perawat PK III yang memiliki kompetensi transfer, kegawatdaruratan atau perawatan intensif, diutamakan PK IV.',
+        },
+      ],
+    },
+    persiapanTempat: [
+      'Melakukan koordinasi dengan unit yang dituju sebelum transfer.',
+      'Memastikan kesiapan petugas penerima.',
+      'Memastikan tempat atau ruang penerimaan pasien telah tersedia dan siap digunakan.',
+      'Memastikan unit penerima mengetahui kondisi klinis dan kebutuhan pelayanan pasien yang akan ditransfer.',
+    ],
+    persiapanAlkes: [
+      'Menyiapkan sarung tangan dan alat pelindung diri (APD) sesuai indikasi.',
+      'Menyiapkan brankar atau kursi roda sesuai kondisi pasien.',
+      'Menyiapkan tabung oksigen apabila diperlukan.',
+      'Menyiapkan emergency kit apabila diperlukan.',
+      'Menyiapkan monitor pasien portable apabila diperlukan.',
+      'Memastikan peralatan medis yang digunakan selama transfer tersedia dan sesuai kebutuhan klinis pasien.',
     ],
   },
   prosedur: [
     {
-      noProses: "1",
-      judulTahapan: "PEMBERIAN PENANDA DI INSTALASI REHABILITASI MEDIK",
+      noProses: 'D.2.1',
+      judulTahapan: 'Kebersihan Tangan',
       langkah: [
-        "Terapis/Petugas Administrasi Rehab Medik memeriksa program terapi yang diresepkan oleh Dokter Sp.KFR.",
-        'Petugas menempelkan stiker khusus atau cap bertuliskan "PASIEN FISIOTERAPI" pada lembar surat rujukan/pengantar pasien.',
-        "Petugas menyerahkan Kartu Kendali Terapi (Kartu Kuning) kepada pasien dan mengedukasi jadwal 6 kali sesi terapi yang wajib diselesaikan.",
+        'Melakukan kebersihan tangan sesuai prosedur sebelum melakukan tindakan transfer.',
       ],
-      leadTime: "5 Menit",
-      pelaksana: "Petugas Administrasi / Terapis Rehab Medik",
+      pelaksana: 'Perawat/Bidan/Helper',
     },
     {
-      noProses: "2",
-      judulTahapan: "SKRINING AWAL DI LOKET PENDAFTARAN RAWAT JALAN / APM",
+      noProses: 'D.2.2',
+      judulTahapan: 'Identifikasi Pasien',
       langkah: [
-        "Pasien datang ke Loket Pendaftaran / APM untuk mengambil antrean periksa ke Poliklinik Spesialis.",
-        "Petugas loket melakukan identifikasi berkas: memeriksa adanya penanda cap/stiker terapi pada surat rujukan pasien.",
-        "Petugas meminta pasien menunjukkan fisik Kartu Kendali Terapi (Kartu Kuning) dan mencocokkan riwayat kehadiran terapi di SIMRS NUHA V3.",
+        'Melakukan identifikasi pasien menggunakan minimal dua identitas, yaitu nama lengkap dan tanggal lahir.',
       ],
-      leadTime: "3 Menit",
-      pelaksana: "Petugas Loket Pendaftaran / Operator APM",
+      pelaksana: 'Perawat/Bidan Pengirim',
     },
     {
-      noProses: "3",
-      judulTahapan: "VALIDASI KELAYAKAN KUNJUNGAN KONTROL",
+      noProses: 'D.2.3',
+      judulTahapan: 'Koordinasi Transfer',
       langkah: [
-        "Jika Rangkaian Terapi Belum Tuntas (< 6 Sesi): Petugas menolak pendaftaran kunjungan poli spesialis untuk hari tersebut secara persuasif. Petugas mengarahkan pasien untuk menyelesaikan sisa sesi terapi terlebih dahulu.",
-        'Jika Pasien Masuk Kategori Khusus (Obat Rutin/Pediatrik): Petugas mengonfirmasi status resep obat kronis yang akan habis. Pendaftaran poli spesialis diizinkan dengan menyertakan kode/catatan khusus "Pengecualian Klinis Kebutuhan Obat Rutin" pada sistem.',
-        "Jika Terapi Sudah Lengkap Selesai (6 Sesi): Pasien diproses pendaftarannya menuju Poliklinik Spesialis sesuai alur normal.",
+        'Mengkoordinasikan rencana transfer dengan unit yang dituju serta memastikan kesiapan petugas dan tempat penerimaan pasien.',
       ],
-      leadTime: "5 Menit",
-      pelaksana: "Petugas Loket Pendaftaran",
+      pelaksana: 'PJ Shift/Perawat Pengirim',
     },
     {
-      noProses: "4",
-      judulTahapan: "PENJADWALAN ULANG (RESCHEDULE) SURAT RENCANA KONTROL",
+      noProses: 'D.2.4',
+      judulTahapan: 'Pengkajian Klinis & Penetapan Derajat Transfer',
       langkah: [
-        "Apabila tanggal rencana kontrol dokter yang tertera pada sistem bertepatan saat sesi terapi belum selesai, petugas loket membuka menu Surat Rencana Kontrol pada SIMRS NUHA.",
-        "Petugas menggeser (memundurkan) tanggal kunjungan kontrol dokter spesialis disesuaikan dengan perkiraan selesainya sisa sesi terapi pasien.",
-        "Petugas mencetak bukti pembaruan jadwal kontrol dan menginformasikan tanggal baru kepada pasien/keluarga.",
+        'Melakukan penilaian ulang kondisi klinis pasien sebelum transfer bersama dokter jaga.',
+        'Menetapkan derajat transfer berdasarkan kondisi klinis pasien dengan klasifikasi derajat 0, I, II, atau III serta menentukan petugas pendamping.',
       ],
-      leadTime: "3 Menit",
-      pelaksana: "Petugas Loket Pendaftaran",
+      pelaksana: 'PJ Shift dan Dokter Jaga',
     },
     {
-      noProses: "5",
-      judulTahapan: "VERIFIKASI & DOKUMENTASI KLINIS OLEH DPJP",
+      noProses: 'D.2.5',
+      judulTahapan: 'Dokumentasi Pengkajian',
       langkah: [
-        "Dokter Spesialis di Poliklinik memeriksa kesesuaian riwayat terapi pasien pada resume medik elektronik SIMRS NUHA V3.",
-        "Untuk kasus khusus obat rutin yang kontrol sebelum terapi tuntas, DPJP wajib mendokumentasikan indikasi medis mendesak terkait kontinuitas obat pada resume medis elektronik.",
+        'Mendokumentasikan hasil penilaian kondisi pasien pada Formulir Transfer Pasien/Handover.',
       ],
-      leadTime: "Saat Pelayanan",
-      pelaksana: "DPJP / Perawat Poliklinik",
+      pelaksana: 'Perawat/Bidan Pengirim',
     },
     {
-      noProses: "6",
-      judulTahapan: "PRE-CLAIM SCREENING OLEH TIM CASEMIX & KODER",
+      noProses: 'D.2.6',
+      judulTahapan: 'Verifikasi Kesiapan Pasien',
       langkah: [
-        "Petugas Rekam Medis dan Coder memeriksa keterkaitan berkas klaim rawat jalan sebelum penggabungan berkas tagihan.",
-        "Memastikan tidak ada pengajuan tagihan terpisah yang saling tumpang tindih (overlap) antara pelayanan poli spesialis dan tindakan fisioterapi pada tanggal yang dilarang regulasi.",
-        "Berkas yang lolos verifikasi diteruskan ke pengajuan klaim final; berkas anomali dikembalikan ke unit untuk diklarifikasi.",
+        'Memastikan kondisi pasien memungkinkan untuk dilakukan transfer. Apabila terjadi perburukan kondisi klinis, menunda transfer, melakukan stabilisasi sesuai prosedur kegawatdaruratan, dan berkoordinasi dengan dokter.',
       ],
-      leadTime: "H+1 s.d. H+2 Pelayanan",
-      pelaksana: "Coder / Verifikator Internal JKN",
+      pelaksana: 'Dokter Jaga dan Perawat/Bidan',
+    },
+    {
+      noProses: 'D.2.7',
+      judulTahapan: 'Penyiapan Transportasi & Pemindahan ke Alat Transportasi',
+      langkah: [
+        'Menentukan alat transportasi sesuai kondisi klinis pasien serta memindahkan pasien dari tempat tidur ke brankar/kursi roda dengan memperhatikan keselamatan pasien.',
+      ],
+      pelaksana: 'Perawat/Bidan/Helper',
+    },
+    {
+      noProses: 'D.2.8',
+      judulTahapan: 'Monitoring & Penanganan Kegawatdaruratan Selama Transfer',
+      langkah: [
+        'Melakukan pemantauan kondisi pasien selama proses transfer sesuai kebutuhan klinis.',
+        'Apabila terjadi perburukan kondisi selama proses transfer, melakukan tindakan gawat darurat dan meminta bantuan dengan mengaktifkan Code Blue melalui pesawat 6000.',
+      ],
+      pelaksana: 'Petugas Pendamping',
+    },
+    {
+      noProses: 'D.2.9',
+      judulTahapan: 'Pemindahan ke Tempat Tidur Tujuan & Penyampaian SBAR',
+      langkah: [
+        'Memindahkan pasien dari brankar/kursi roda ke tempat tidur di unit tujuan dan melakukan serah terima langsung menggunakan komunikasi efektif metode SBAR (Situation, Background, Assessment, Recommendation).',
+      ],
+      pelaksana: 'Perawat/Bidan Pengirim',
+    },
+    {
+      noProses: 'D.2.10',
+      judulTahapan: 'Verifikasi Penerimaan Pasien & Pengalihan Tanggung Jawab',
+      langkah: [
+        'Melakukan verifikasi identitas dan pengkajian kondisi pasien saat diterima, memastikan kelengkapan dokumen serta terapi lanjutan, dan mengalihkan tanggung jawab pelayanan kepada petugas penerima.',
+      ],
+      pelaksana: 'Perawat/Bidan Penerima',
+    },
+    {
+      noProses: 'D.2.11',
+      judulTahapan: 'Kebersihan Tangan & Dokumentasi Akhir Transfer',
+      langkah: [
+        'Melepaskan sarung tangan dan APD sesuai prosedur, melakukan kebersihan tangan enam langkah, dan mendokumentasikan seluruh proses transfer serta serah terima pada rekam medis pasien.',
+      ],
+      pelaksana: 'Perawat/Bidan Pengirim',
     },
   ],
   tanggungJawabUnit: [
     {
-      unit: "Instalasi Rehabilitasi Medik & Fisioterapi",
+      unit: 'Instalasi Rawat Inap',
       tugas: [
-        "Bertanggung jawab membubuhkan stempel/label penanda rangkaian terapi pada seluruh berkas rujukan pasien yang memulai siklus tindakan.",
-        "Bertanggung jawab mencatat setiap sesi kehadiran pasien secara akurat pada Kartu Kendali Terapi (Kartu Kuning) dan menginput tindakan secara real-time ke SIMRS NUHA V3.",
-        "Memberikan edukasi kepada pasien/keluarga mengenai kewajiban menyelesaikan kuota terapi sebelum kembali periksa ke dokter spesialis perujuk.",
+        'Melakukan koordinasi dengan unit pengirim terkait rencana penerimaan pasien.',
+        'Memastikan kesiapan tempat tidur, ruangan, petugas, dan fasilitas penerimaan pasien.',
+        'Menerima pasien dari unit pengirim dan melakukan verifikasi identitas serta pengkajian kondisi pasien.',
+        'Melakukan serah terima klinis menggunakan metode SBAR.',
+        'Melanjutkan pelayanan, terapi, dan pemantauan sesuai instruksi medis dan kondisi pasien.',
+        'Mendokumentasikan penerimaan dan tindak lanjut pelayanan pasien.',
       ],
     },
     {
-      unit: "Loket Pendaftaran Rawat Jalan & Admisi",
+      unit: 'Instalasi Gawat Darurat',
       tugas: [
-        "Bertindak sebagai gatekeeper hulu utama yang wajib menolak pendaftaran kontrol poli spesialis apabila pasien terbukti masih memiliki tunggakan sesi terapi aktif.",
-        "Bertanggung jawab melakukan penyesuaian teknis (pergeseran tanggal mundur) pada Surat Rencana Kontrol di SIMRS/V-Claim sesuai estimasi waktu tuntasnya terapi.",
-        "Mengidentifikasi pasien dengan kebutuhan khusus (obat rutin kronis/pediatrik) agar tidak terputus terapi medikamentosa.",
+        'Melakukan penilaian kondisi klinis dan stabilisasi pasien sebelum transfer sesuai indikasi medis.',
+        'Berkoordinasi dengan dokter jaga dan unit tujuan terkait kesiapan transfer pasien.',
+        'Menetapkan kebutuhan pendamping, alat transportasi, dan peralatan medis sesuai derajat risiko transfer.',
+        'Melaksanakan transfer pasien dengan memperhatikan keselamatan dan pemantauan kondisi pasien.',
+        'Melakukan serah terima klinis menggunakan metode SBAR kepada petugas unit penerima.',
+        'Mendokumentasikan seluruh proses transfer pasien.',
       ],
     },
     {
-      unit: "Dokter Penanggung Jawab Pelayanan (DPJP) & Poliklinik Spesialis",
+      unit: 'Instalasi Rawat Jalan',
       tugas: [
-        "Memeriksa keterpaduan riwayat tindakan rehabilitasi pasien saat pasien tiba di poliklinik.",
-        "Untuk kasus khusus obat rutin yang datang di sela-sela terapi, DPJP wajib menuliskan alasan medis kelanjutan obat secara eksplisit pada resume medis elektronik guna pertanggungjawaban audit klaim.",
+        'Melakukan identifikasi dan pengkajian kondisi pasien yang memerlukan transfer ke unit pelayanan lain.',
+        'Menghubungi dokter jaga dan berkoordinasi dengan unit tujuan untuk memastikan kesiapan penerimaan pasien.',
+        'Melakukan penanganan awal sesuai kondisi klinis pasien sebelum transfer.',
+        'Menyiapkan petugas pendamping dan alat transportasi sesuai kebutuhan serta derajat risiko transfer.',
+        'Melaksanakan pemindahan pasien dengan memperhatikan keselamatan pasien.',
+        'Melakukan serah terima klinis menggunakan metode SBAR dan mendokumentasikan proses transfer.',
       ],
     },
     {
-      unit: "Instalasi Rekam Medis & Tim Koder Casemix",
+      unit: 'Instalasi Intensive Care Unit dan Cathlab',
       tugas: [
-        "Melakukan telaah keterkaitan dokumen (data linkage) antara asesmen dokter dan lembar tindakan fisioterapi pada SIMRS NUHA V3 sebelum finalisasi koding klaim rawat jalan.",
-        "Melakukan intersepsi (pre-claim screening) dan segera mengembalikan berkas ke unit jika terdeteksi indikasi klaim poli di antara terapi yang tidak memenuhi syarat.",
+        'Melakukan pengkajian kondisi klinis dan menentukan kebutuhan transfer pasien sesuai indikasi medis.',
+        'Memastikan kesiapan petugas pendamping, peralatan monitoring, dan peralatan penunjang selama transfer.',
+        'Memastikan kesinambungan terapi, dukungan oksigenasi, serta pemantauan kondisi pasien selama proses transfer.',
+        'Melakukan koordinasi dengan unit tujuan terkait kesiapan penerimaan pasien.',
+        'Melaksanakan serah terima klinis secara langsung menggunakan metode SBAR.',
+        'Memastikan dokumentasi kondisi pasien, tindakan, terapi, dan proses transfer tercatat dalam rekam medis.',
       ],
     },
     {
-      unit: "Tim Pengelolaan JKN / Verifikator Internal",
+      unit: 'Instalasi Bedah Sentral',
       tugas: [
-        "Melakukan pemantauan harian terhadap potensi timbulnya berkas status Pending atau TLB rawat jalan dari portal verifikasi BPJS.",
-        "Berkoordinasi aktif dengan Kepala Ruangan/Kepala Instalasi apabila ditemukan deviasi operasional di lapangan.",
-      ],
-    },
-    {
-      unit: "Unit Manajemen Risiko",
-      tugas: [
-        "Melakukan audit sampling kepatuhan pelaksanaan SPO secara berkala bersama Satuan Pengawas Internal (SPI).",
-        "Menganalisis efektivitas pencegahan TLB dan melaporkan perkembangan indikator kepatuhan unit secara rutin kepada jajaran Direksi.",
+        'Melakukan koordinasi dengan unit pengirim dan unit tujuan terkait rencana transfer pasien perioperatif.',
+        'Memastikan kesiapan petugas, tempat penerimaan, dan peralatan yang diperlukan selama transfer.',
+        'Memastikan kondisi pasien, pemantauan, serta kesinambungan terapi sesuai kebutuhan klinis sebelum dan selama transfer.',
+        'Melaksanakan pemindahan pasien dari dan menuju ruang operasi atau ruang pemulihan sesuai alur pelayanan.',
+        'Melakukan serah terima klinis menggunakan metode SBAR kepada petugas penerima.',
+        'Mendokumentasikan kondisi pasien, tindakan, dan proses serah terima dalam rekam medis.',
       ],
     },
   ],
   formulirPendukung: {
     dokumenTerkait: [
-      "Kartu Kendali Pelayanan Fisioterapi / Rehabilitasi Medik (Kartu Kuning).",
-      "Surat Rujukan BPJS Kesehatan & Surat Pengantar Tindakan Rehabilitasi Medik.",
-      "Surat Rencana Kontrol Rawat Jalan (SIMRS NUHA / V-Claim BPJS).",
-      "Resume Medis Rawat Jalan Elektronik (RME SIMRS NUHA V3).",
-      "Lembar Audit Sampling Kepatuhan SPO Mitigasi TLB.",
+      'Formulir Transfer Pasien/Handover pada SIMRS.',
+      'Rekam Medis Pasien.',
+      'Dokumentasi pengkajian kondisi pasien sebelum dan sesudah transfer.',
+      'Dokumentasi serah terima pasien menggunakan metode SBAR.',
+      'Dokumentasi tindakan kegawatdaruratan apabila terjadi perburukan kondisi selama transfer.',
+      'Dokumentasi penggunaan dan kebutuhan peralatan medis selama transfer, apabila diperlukan.',
     ],
     riwayatPerubahan: [
       {
-        tanggal: "23 Oktober 2026",
-        versi: "Versi 1.0",
+        tanggal: '30 Nopember 2026',
+        versi: 'Versi 6.0',
         deskripsi:
-          "Dokumen baru yang disusun bersama oleh Unit Manajemen Risiko, Instalasi Rehabilitasi Medik, dan Unit Pengelolaan JKN berdasarkan hasil evaluasi pencegahan TLB rapat koordinasi 18 September 2026.",
+          'Penyesuaian format SPO klinis transfer pasien di dalam rumah sakit termasuk penetapan derajat risiko transfer 0-III dan komunikasi efektif SBAR.',
       },
     ],
   },
@@ -345,356 +434,324 @@ export const TEMPLATE_RS_SEMEN_GRESIK: SpoDocument = {
 
 export const PRESET_LIST = [
   {
-    id: "tlb-rehab",
-    title: "Pencegahan TLB Klaim BPJS (Rehabilitasi Medik)",
-    category: "Klaim & Casemix",
-    docNumber: "QAP/102341/770",
+    id: 'transfer-pasien',
+    title: 'Transfer Pasien di Dalam Rumah Sakit',
+    category: 'Keselamatan & Keperawatan Klinis',
+    docNumber: 'QAP/102400/772',
     data: TEMPLATE_RS_SEMEN_GRESIK,
   },
   {
-    id: "triage-igd",
-    title: "Triase dan Penetapan Prioritas Gawat Darurat (ATS/ESI)",
-    category: "Pelayanan Medis IGD",
-    docNumber: "MED/IGD/2026/042",
+    id: 'triage-igd',
+    title: 'Triase & Penetapan Prioritas Pasien Gawat Darurat (IGD)',
+    category: 'Pelayanan Medis & IGD',
+    docNumber: 'MED/IGD/2026/042',
     data: {
-      judulSpo:
-        "TRIASE DAN PENETAPAN PRIORITAS PASIEN GAWAT DARURAT DI INSTALASI GAWAT DARURAT (IGD)",
+      judulSpo: 'TRIASE DAN PENETAPAN PRIORITAS PASIEN GAWAT DARURAT DI INSTALASI GAWAT DARURAT (IGD)',
       metadata: {
-        institusi: "RUMAH SAKIT SEMEN GRESIK",
-        noDokumen: "MED/IGD/2026/042",
-        noRevisi: "0",
-        tanggalTerbit: "01 November 2026",
-        kepalaRumahSakit: "dr. Tolib Bahasuan",
-        kepalaRumahSakitJabatan: "Kepala Rumah Sakit",
+        institusi: 'RUMAH SAKIT SEMEN GRESIK',
+        noDokumen: 'MED/IGD/2026/042',
+        noRevisi: '0',
+        tanggalTerbit: '01 November 2026',
+        kepalaRumahSakit: 'dr. Tolib Bahasuan',
+        kepalaRumahSakitJabatan: 'Kepala Rumah Sakit',
         drafter: {
-          nama: "Ns. Hendra Prasetyo, S.Kep",
-          jabatan: "Kepala Ruangan IGD",
+          nama: 'Ns. Budi Santoso, S.Kep',
+          jabatan: 'Kepala Ruangan IGD',
         },
         creator: {
-          nama: "dr. Budi Setiawan, Sp.EM",
-          jabatan: "Ka. Instalasi Gawat Darurat",
+          nama: 'dr. Hendra Wijaya, Sp.EM',
+          jabatan: 'Ka. Instalasi Gawat Darurat',
         },
         reviewer: {
-          nama: "dr. Ratna Juwita, MARS",
-          jabatan: "Manajer Pelayanan Medis",
+          nama: 'Nanang Judianto, SE',
+          jabatan: 'Pgs. Manajer SMI',
         },
       },
       pengertian: {
-        definisi: [
-          {
-            istilah: "Triase Gawat Darurat",
-            penjelasan:
-              "Proses pemilahan dan pengelompokan penderita berdasarkan beratnya cedera atau penyakit, kemungkinan bertahan hidup, serta alokasi sumber daya medis gawat darurat yang tersedia.",
-          },
-          {
-            istilah: "Emergency Severity Index (ESI)",
-            penjelasan:
-              "Sistem algoritma triase 5 level yang mengkategorikan tingkat kegawatan klinis pasien berdasarkan derajat ancaman nyawa dan estimasi jumlah kebutuhan modalitas sumber daya rumah sakit.",
-          },
-          {
-            istilah: "Kategori Merah (Resusitasi/P1)",
-            penjelasan:
-              "Kondisi klinis kritis yang mengancam nyawa atau anggota tubuh secara langsung yang memerlukan intervensi medis penyelamatan hidup sesegera mungkin (lead time: 0 menit).",
-          },
-          {
-            istilah: "Kategori Kuning (Urgent/P2)",
-            penjelasan:
-              "Kondisi pasien tidak stabil atau berisiko mengalami perburukan cepat bila tidak ditangani dalam waktu maksimal 15-30 menit.",
-          },
-          {
-            istilah: "Kategori Hijau (Non-Urgent/P3)",
-            penjelasan:
-              "Pasien rawat jalan dengan kondisi stabil yang tidak memerlukan intervensi segera dan aman menunggu penanganan hingga 60 menit.",
-          },
-        ],
+        definisiNarasi:
+          'Triase gawat darurat adalah sistem seleksi dan pemilahan pasien secara cepat dan terstandar menggunakan Emergency Severity Index (ESI Level 1–5) berdasarkan tingkat kegawatdaruratan klinis serta kebutuhan sumber daya medis untuk menentukan urutan prioritas penanganan pasien di Instalasi Gawat Darurat.',
+        definisi: [],
         ruangLingkup: {
           pengantar:
-            "Prosedur ini berlaku untuk seluruh pasien yang tiba di Instalasi Gawat Darurat Rumah Sakit Semen Gresik dengan melibatkan unit:",
+            'Prosedur ini berlaku untuk seluruh pasien yang tiba di Instalasi Gawat Darurat Rumah Sakit Semen Gresik, meliputi:',
           unitList: [
-            "Tim Dokter Jaga dan Perawat Triase IGD",
-            "Ruang Resusitasi dan Tindakan Kritis",
-            "Loket Pendaftaran dan Admisi Darurat (TPPGD)",
-            "Instalasi Laboratorium Patologi Klinik & Radiologi Cito",
-            "Farmasi Depo IGD",
+            'Skrining visual awal di zona penerimaan dan transfer pasien IGD.',
+            'Penilaian kesadaran, jalan napas (Airway), pernapasan (Breathing), dan sirkulasi (Circulation).',
+            'Pengukuran tanda vital dan penentuan skor prioritas Emergency Severity Index (ESI).',
+            'Aktivasi tim resusitasi dan pemindahan pasien ke zona tindakan sesuai kategori prioritas.',
           ],
+          penutup:
+            'Prosedur ini mengikat Dokter Jaga IGD, Perawat Triase & Pelaksana IGD, Petugas Admisi/Pendaftaran Gawat Darurat, serta Pramuhusada IGD.',
         },
       },
-      tujuan: [
-        {
-          judulTujuan:
-            "Mencegah Kematian dan Kecacatan (Zero Preventable Death)",
-          deskripsi:
-            "Memastikan identifikasi dini pasien dalam ancaman henti napas, henti jantung, atau syok berat ditangani tanpa penundaan.",
-        },
-        {
-          judulTujuan:
-            "Menjamin Akurasi Distribusi Alur Pasien (Safe Patient Flow)",
-          deskripsi:
-            "Mengurai kemacetan alur IGD dengan mengalokasikan pasien ke zona resusitasi, zona observasi, atau poliklinik sesuai derajat kegawatannya.",
-        },
-        {
-          judulTujuan: "Kepatuhan Standar Keselamatan Pasien SNARS",
-          deskripsi:
-            "Memenuhi standar akreditasi rumah sakit terkait respon triase terukur dan audit kepatuhan klinis terintegrasi.",
-        },
+      tujuanUmum:
+        'Menjamin pemilahan pasien gawat darurat berlangsung cepat, tepat, dan objektif guna menyelamatkan nyawa serta mencegah perburukan kondisi akibat penundaan tindakan.',
+      tujuanKhusus: [
+        'Memastikan pasien kritis (Kategori ESI 1) mendapat penanganan resusitasi segera tanpa penundaan administrasi.',
+        'Meningkatkan ketepatan waktu tunggu pelayanan IGD sesuai standar akreditasi keselamatan pasien.',
+        'Menjamin dokumentasi hasil triase terdokumentasi lengkap dalam rekam medis elektronik.',
       ],
+      tujuan: [],
       kebijakan: {
+        pedoman: [
+          'Peraturan Menteri Kesehatan RI Nomor 47 Tahun 2018 tentang Pelayanan Kegawatdaruratan.',
+          'SK Kepala Rumah Sakit tentang Panduan Pelayanan Triase Instalasi Gawat Darurat.',
+        ],
         ketentuan: [
-          "Seluruh pasien yang datang ke IGD wajib melalui pemeriksaan skrining triase awal oleh perawat triase bersertifikasi BTCLS/ACLS.",
-          "Pemeriksaan triase awal (Visual Triage & Vital Sign) diselesaikan dalam kurun waktu kurang dari 5 menit sejak pasien tiba di pintu IGD.",
-          "Pasien kategori ESI 1 (Kategori Merah) langsung diarahkan ke Ruang Resusitasi tanpa menunggu proses penyelesaian berkas administrasi dan pendaftaran.",
-          "Dokumentasi triase wajib tercatat dalam Rekam Medis Elektronik (RME) SIMRS NUHA V3 secara real-time.",
+          'Setiap pasien yang datang ke IGD wajib melalui penilaian triase maksimal dalam waktu 5 menit sejak tiba di pintu masuk.',
+          'Pasien Kategori ESI 1 dan 2 diprioritaskan tindakan klinis (Emergency First) sebelum penyelesaian berkas administrasi.',
+          'Penentuan kategori triase dilakukan oleh perawat bersertifikat PPGD/BTCLS dan/atau dokter jaga IGD.',
         ],
         riskRegister: [
           {
-            kode: "R1",
-            proses: "Kedatangan Pasien di Drop-Zone IGD",
-            namaRisiko:
-              "Under-Triage (Salah Menilai Tingkat Kegawatan Lebih Ringan)",
+            kode: 'R-1',
+            proses: 'Skrining Awal di Pintu Masuk IGD',
+            namaRisiko: 'Under-Triage (Salah Penetapan Prioritas Rendah)',
             deskripsiRisiko:
-              "Pasien syok tersembunyi atau silent AMI dinilai hijau/kuning sehingga terjadi keterlambatan resusitasi.",
+              'Pasien dengan ancaman gagal napas atau syok terselubung dikategorikan sebagai pasien non-urgen.',
             mitigasi: [
-              "Penetapan kualifikasi minimal perawat triase bersertifikasi.",
-              "Pemasangan monitoring tanda vital wajib pada skrining awal.",
+              'Wajib melakukan asesmen ABCD visual dalam < 2 menit.',
+              'Konsultasi segera kepada dokter jaga IGD untuk kasus dengan tanda vital abnormal.',
             ],
           },
           {
-            kode: "R2",
-            proses: "Pendaftaran Berkas Pasien Kritis",
-            namaRisiko: "Penundaan Tindakan Karena Kelengkapan Berkas JKN",
+            kode: 'R-2',
+            proses: 'Pendaftaran Berkas Pasien Kritis',
+            namaRisiko: 'Penundaan Tindakan Karena Kelengkapan Berkas JKN',
             deskripsiRisiko:
-              "Petugas pendaftaran meminta identitas lengkap keluarga saat pasien memerlukan tindakan penyelamatan segera.",
+              'Petugas pendaftaran meminta identitas lengkap keluarga saat pasien memerlukan tindakan penyelamatan segera.',
             mitigasi: [
-              "Pemberlakuan aturan Emergency First: seluruh administrasi disusulkan setelah stabilisasi klinis.",
+              'Pemberlakuan aturan Emergency First: seluruh administrasi disusulkan setelah stabilisasi klinis.',
             ],
           },
+        ],
+      },
+      persiapan: {
+        persiapanPasien: [
+          { teks: 'Menyambut pasien/keluarga secara cepat dan komunikatif di zona penerimaan IGD.' },
+          {
+            teks: 'Melakukan evaluasi cepat kondisi kegawatan awal:',
+            subPoin: ['Kesadaran umum (AVPU).', 'Jalan napas dan usaha napas.', 'Perdarahan aktif atau syok.'],
+          },
+        ],
+        persiapanPetugas: {
+          pengantar: 'Petugas triase yang berwenang dan siaga di zona penerimaan IGD meliputi:',
+          daftarPetugas: ['Dokter Jaga IGD bersertifikat ATLS/ACLS.', 'Perawat Triase bersertifikat BTCLS/PPGD.', 'Pramuhusada terlatih BHD.'],
+          tabelKompetensiTitle: '',
+          tabelKompetensi: [],
+        },
+        persiapanTempat: [
+          'Zona Triase IGD bersih, terang, dan mudah diakses oleh brankar maupun kursi roda.',
+          'Kamar Resusitasi dan Bed Observasi Prioritas dalam kondisi siap pakai.',
+        ],
+        persiapanAlkes: [
+          'Alat ukur tanda vital lengkap (tensimeter, termometer, pulse oximeter, stetoskop).',
+          'Brankar ber-side rail, kursi roda, oksigen portabel, dan pita warna triase.',
+          'Troli emergensi dan defibrilator dalam status siap pakai.',
         ],
       },
       prosedur: [
         {
-          noProses: "1",
-          judulTahapan: "PENERIMAAN & VISUAL TRIAGE",
+          noProses: 'D.2.1',
+          judulTahapan: 'Penerimaan & Visual Triase',
           langkah: [
-            "Perawat triase menyambut pasien di zona transfer masuk IGD.",
-            "Melakukan penilaian cepat kesadaran, kepatenan jalan napas (Airway), pernapasan (Breathing), dan sirkulasi (Circulation).",
-            "Menempatkan pasien pada brankar sesuai estimasi zona prioritas.",
+            'Perawat triase menyambut pasien di zona transfer masuk IGD dan melakukan penilaian cepat kesadaran, jalan napas, pernapasan, serta sirkulasi.',
           ],
-          leadTime: "< 2 Menit",
-          pelaksana: "Perawat Triase IGD",
+          pelaksana: 'Perawat Triase IGD',
         },
         {
-          noProses: "2",
-          judulTahapan: "PENGUKURAN TANDA VITAL LENGKAP & ALGORITMA ESI",
+          noProses: 'D.2.2',
+          judulTahapan: 'Pengukuran Tanda Vital & Skor ESI',
           langkah: [
-            "Mengukur tekanan darah, laju nadi, frekuensi napas, saturasi oksigen (SpO2), suhu tubuh, dan skala nyeri.",
-            "Menentukan skor ESI dan membubuhkan pita triase warna sesuai kategori.",
-            "Melakukan aktivasi tim medis dokter jaga IGD.",
+            'Mengukur tanda vital lengkap (TD, nadi, RR, SpO2, suhu, skala nyeri), menentukan skor ESI, membubuhkan pita triase, dan mengaktivasi dokter jaga IGD.',
           ],
-          leadTime: "3 Menit",
-          pelaksana: "Perawat Triase & Dokter Jaga IGD",
+          pelaksana: 'Perawat Triase & Dokter Jaga IGD',
         },
         {
-          noProses: "3",
-          judulTahapan: "TRANSFER PASIEN KE ZONA TINDAKAN",
+          noProses: 'D.2.3',
+          judulTahapan: 'Transfer Pasien ke Zona Tindakan',
           langkah: [
-            "Pasien Kategori 1 langsung didorong ke Kamar Resusitasi dengan pendampingan dokter.",
-            "Pasien Kategori 2 dimasukkan ke Bed Observasi Prioritas.",
-            "Pasien Kategori 3-5 ditempatkan di Ruang Tindakan Minor atau Ruang Tunggu Prioritas.",
+            'Memindahkan pasien sesuai kategori ESI ke Kamar Resusitasi, Bed Observasi Prioritas, atau Ruang Tindakan Minor dengan pendampingan petugas kompeten.',
           ],
-          leadTime: "2 Menit",
-          pelaksana: "Perawat Pendamping & Pramuhusada",
+          pelaksana: 'Perawat Pendamping & Pramuhusada',
         },
       ],
       tanggungJawabUnit: [
         {
-          unit: "Instalasi Gawat Darurat",
+          unit: 'Instalasi Gawat Darurat',
           tugas: [
-            "Menyelenggarakan triase 24 jam dengan petugas yang kompeten.",
-            "Memastikan ketersediaan brankar, oksigen portabel, dan defibrilator selalu siap pakai.",
+            'Menyelenggarakan triase 24 jam dengan petugas yang kompeten.',
+            'Memastikan ketersediaan brankar, oksigen portabel, dan defibrilator selalu siap pakai.',
           ],
         },
         {
-          unit: "Admisi dan Pendaftaran Gawat Darurat",
+          unit: 'Admisi dan Pendaftaran Gawat Darurat',
           tugas: [
-            "Memproses admisi paralel tanpa menghalangi tindakan kedaruratan.",
-            "Menerbitkan nomor rekam medis darurat jika identitas pasien belum diketahui (Mr./Mrs. X).",
+            'Memproses admisi paralel tanpa menghalangi tindakan kedaruratan.',
+            'Menerbitkan nomor rekam medis darurat jika identitas pasien belum diketahui (Mr./Mrs. X).',
           ],
         },
       ],
       formulirPendukung: {
         dokumenTerkait: [
-          "Lembar Formulir Triase IGD Terintegrasi (RME SIMRS NUHA).",
-          "Pita Warna Triase Identifikasi Pasien.",
-          "Buku Register Kedaruratan IGD.",
+          'Lembar Formulir Triase IGD Terintegrasi (RME SIMRS NUHA).',
+          'Pita Warna Triase Identifikasi Pasien.',
+          'Buku Register Kedaruratan IGD.',
         ],
         riwayatPerubahan: [
           {
-            tanggal: "01 November 2026",
-            versi: "Versi 1.0",
-            deskripsi:
-              "Pembaruan prosedur triase berbasis ESI Level 5 sesuai standar akreditasi KARS 2026.",
+            tanggal: '01 November 2026',
+            versi: 'Versi 1.0',
+            deskripsi: 'Pembaruan prosedur triase berbasis ESI Level 5 sesuai standar akreditasi KARS 2026.',
           },
         ],
       },
     },
   },
   {
-    id: "high-alert-med",
-    title: "Pengelolaan Obat High Alert & LASA di Instalasi Farmasi",
-    category: "Patient Safety & Farmasi",
-    docNumber: "FAR/SPO/2026/118",
+    id: 'high-alert-med',
+    title: 'Pengelolaan Obat High Alert & LASA di Instalasi Farmasi',
+    category: 'Patient Safety & Farmasi',
+    docNumber: 'FAR/SPO/2026/118',
     data: {
-      judulSpo:
-        "PENGELOLAAN DAN PEMBERIAN OBAT-OBATAN KONSENTRASI TINGGI (HIGH ALERT MEDICATIONS)",
+      judulSpo: 'PENGELOLAAN DAN PEMBERIAN OBAT-OBATAN KONSENTRASI TINGGI (HIGH ALERT MEDICATIONS)',
       metadata: {
-        institusi: "RUMAH SAKIT SEMEN GRESIK",
-        noDokumen: "FAR/SPO/2026/118",
-        noRevisi: "1",
-        tanggalTerbit: "15 September 2026",
-        kepalaRumahSakit: "dr. Tolib Bahasuan",
-        kepalaRumahSakitJabatan: "Kepala Rumah Sakit",
+        institusi: 'RUMAH SAKIT SEMEN GRESIK',
+        noDokumen: 'FAR/SPO/2026/118',
+        noRevisi: '1',
+        tanggalTerbit: '15 September 2026',
+        kepalaRumahSakit: 'dr. Tolib Bahasuan',
+        kepalaRumahSakitJabatan: 'Kepala Rumah Sakit',
         drafter: {
-          nama: "Apt. Dwi Lestari, S.Farm",
-          jabatan: "Koordinator Farmasi Klinis",
+          nama: 'Apt. Dwi Lestari, S.Farm',
+          jabatan: 'Koordinator Farmasi Klinis',
         },
         creator: {
-          nama: "Apt. Agus Purwanto, M.Farm",
-          jabatan: "Ka. Instalasi Farmasi",
+          nama: 'Apt. Agus Purwanto, M.Farm',
+          jabatan: 'Ka. Instalasi Farmasi',
         },
         reviewer: {
-          nama: "Nanang Judianto, SE",
-          jabatan: "Pgs. Manajer SMI",
+          nama: 'Nanang Judianto, SE',
+          jabatan: 'Pgs. Manajer SMI',
         },
       },
       pengertian: {
-        definisi: [
-          {
-            istilah: "High Alert Medications",
-            penjelasan:
-              "Obat-obatan yang secara signifikan memiliki risiko tinggi menyebabkan cedera serius atau kematian pasien (sentinel event) apabila terjadi kesalahan dalam proses penyimpanan, peresepan, penyiapan, maupun pemberian.",
-          },
-          {
-            istilah: "Look-Alike Sound-Alike (LASA) / NORUM",
-            penjelasan:
-              "Nama Obat Rupa dan Ucapan Mirip; obat yang memiliki kemasan, nama generik/paten, atau pelafalan yang serupa sehingga rawan tertukar.",
-          },
-          {
-            istilah: "Elektrolit Konsentrat Tinggi",
-            penjelasan:
-              "Cairan pekat seperti KCl 7.46%, NaCl 3%, Magnesium Sulfat 20% dan 40% yang tidak boleh disimpan di ruang rawat umum dan memerlukan pembatasan ketat.",
-          },
-          {
-            istilah: "Double-Check Independen",
-            penjelasan:
-              "Proses verifikasi dua orang tenaga kesehatan berwenang secara terpisah dan mandiri untuk memastikan kebenaran 7 Benar Pemberian Obat.",
-          },
-        ],
+        definisiNarasi:
+          'Obat High Alert Medications adalah obat-obatan yang memiliki risiko tinggi menyebabkan cedera serius atau kematian pasien apabila terjadi kesalahan penyimpanan, peresepan, penyiapan, maupun pemberian, termasuk elektrolit konsentrat tinggi dan obat Look-Alike Sound-Alike (LASA).',
+        definisi: [],
         ruangLingkup: {
           pengantar:
-            "Prosedur ini mengikat seluruh instalasi farmasi dan ruang rawat di lingkungan Rumah Sakit Semen Gresik, meliputi:",
+            'Prosedur ini mengikat seluruh instalasi farmasi dan ruang perawatan di lingkungan Rumah Sakit Semen Gresik, meliputi:',
           unitList: [
-            "Gudang Farmasi dan Depo Farmasi Rawat Inap/ICU/OK",
-            "Seluruh Ruang Rawat Inap Medikal dan Bedah",
-            "Intensive Care Unit (ICU) & HCU",
-            "Komite Farmasi dan Terapi (KFT)",
-            "Komite Mutu dan Keselamatan Pasien (KMKP)",
+            'Pelabelan, penyimpanan terkunci, dan pemisahan fisik obat High Alert dan LASA.',
+            'Verifikasi resep dan penyiapan sediaan di depo farmasi.',
+            'Pelaksanaan independent double-check oleh dua tenaga kesehatan sebelum pemberian kepada pasien.',
           ],
+          penutup:
+            'Berlaku bagi Gudang & Depo Farmasi, seluruh Ruang Rawat Inap, ICU/HCU, Kamar Bedah, Komite Farmasi dan Terapi, serta Komite Mutu dan Keselamatan Pasien.',
         },
       },
-      tujuan: [
-        {
-          judulTujuan: "Mencegah Kejadian Tidak Diharapkan (KTD)",
-          deskripsi:
-            "Mengeliminasi kesalahan pemberian obat berisiko fatal pada pasien rawat inap dan gawat darurat.",
-        },
-        {
-          judulTujuan: "Standarisasi Penyimpanan Khusus",
-          deskripsi:
-            "Memastikan seluruh obat high alert diberi label merah mencolok dan elektrolit pekat disimpan terkunci.",
-        },
+      tujuanUmum:
+        'Menjamin keamanan penyimpanan, penyiapan, dan pemberian obat kewaspadaan tinggi guna mencegah terjadinya insiden keselamatan pasien.',
+      tujuanKhusus: [
+        'Mengeliminasi risiko kesalahan dosis atau tertukarnya obat LASA sebelum pemberian ke pasien.',
+        'Memastikan seluruh obat high alert terlabeli jelas dan elektrolit pekat tersimpan dalam lemari terkunci.',
       ],
+      tujuan: [],
       kebijakan: {
+        pedoman: [
+          'Peraturan Menteri Kesehatan RI tentang Standar Pelayanan Kefarmasian di Rumah Sakit dan Sasaran Keselamatan Pasien.',
+        ],
         ketentuan: [
-          'Setiap obat yang masuk dalam Daftar Obat High Alert wajib diberi stiker merah neon bertuliskan "HIGH ALERT".',
-          "Elektrolit konsentrat tidak boleh disimpan di ruang rawat inap biasa kecuali di ICU dan OK dengan akses terbatas.",
-          "Pemberian obat high alert wajib melalui verifikasi double-check oleh dua perawat yang berbeda sebelum disuntikkan/diberikan.",
+          'Setiap obat dalam Daftar Obat High Alert wajib diberi stiker merah bertuliskan "HIGH ALERT".',
+          'Elektrolit konsentrat tidak boleh disimpan di ruang rawat inap biasa kecuali di ICU dan OK dengan akses terbatas.',
+          'Pemberian obat high alert wajib melalui verifikasi independent double-check oleh dua petugas berwenang sebelum diberikan.',
         ],
         riskRegister: [
           {
-            kode: "R1",
-            proses: "Pengambilan Obat di Rak Depo Farmasi",
-            namaRisiko: "Tertukar Obat LASA Karena Kemasan Mirip",
+            kode: 'R-1',
+            proses: 'Pengambilan Obat di Rak Depo Farmasi',
+            namaRisiko: 'Tertukar Obat LASA Karena Kemasan Mirip',
             deskripsiRisiko:
-              "Petugas mengambil sediaan dosis yang salah karena letak botol yang bersebelahan.",
+              'Petugas mengambil sediaan dosis yang salah karena letak botol yang bersebelahan.',
             mitigasi: [
-              "Terapkan aturan Tall Man Lettering pada label obat.",
-              "Beri sekat dan jarak fisik antar sediaan obat yang mirip.",
+              'Terapkan aturan Tall Man Lettering pada label obat.',
+              'Beri sekat dan jarak fisik antar sediaan obat yang mirip.',
             ],
           },
         ],
       },
+      persiapan: {
+        persiapanPasien: [
+          { teks: 'Melakukan identifikasi dua identitas pasien dan mengonfirmasi riwayat alergi obat sebelum pemberian.' },
+          { teks: 'Memberikan edukasi singkat kepada pasien/keluarga mengenai efek dan pemantauan terapi obat.' },
+        ],
+        persiapanPetugas: {
+          pengantar: 'Petugas yang terlibat dalam penyiapan dan pemberian obat high alert:',
+          daftarPetugas: ['Apoteker dan Tenaga Teknis Kefarmasian (TTK) berwenang.', 'Dua orang Perawat klinis pelaksana untuk independent double-check.'],
+          tabelKompetensiTitle: '',
+          tabelKompetensi: [],
+        },
+        persiapanTempat: [
+          'Area dispensing farmasi bebas distraksi serta lemari penyimpanan khusus berlabel HIGH ALERT dan LASA terkunci baik.',
+        ],
+        persiapanAlkes: [
+          'Stiker merah HIGH ALERT, stiker kuning LASA, formulir verifikasi double-check, spuit/infusion pump terkalibrasi.',
+        ],
+      },
       prosedur: [
         {
-          noProses: "1",
-          judulTahapan: "PENANDAAN DAN PENYIMPANAN DI FARMASI",
+          noProses: 'D.2.1',
+          judulTahapan: 'Penandaan dan Penyimpanan di Farmasi',
           langkah: [
-            "Apoteker memisahkan obat high alert dari obat reguler.",
-            "Menempelkan stiker merah HIGH ALERT pada setiap kemasan ampul/vial/kolf.",
-            "Menyimpan elektrolit konsentrat tinggi di lemari bertanda khusus dan terkunci.",
+            'Memisahkan obat high alert dari obat reguler, menempelkan stiker merah HIGH ALERT, dan mengunci elektrolit konsentrat tinggi di lemari khusus.',
           ],
-          leadTime: "15 Menit",
-          pelaksana: "Asisten Apoteker & Apoteker Penanggung Jawab",
+          pelaksana: 'Asisten Apoteker & Apoteker Penanggung Jawab',
         },
         {
-          noProses: "2",
-          judulTahapan: "VERIFIKASI RESEP DAN DISPENSING",
+          noProses: 'D.2.2',
+          judulTahapan: 'Verifikasi Resep dan Dispensing',
           langkah: [
-            "Apoteker memverifikasi dosis, rute pemberian, dan indikasi klinis pada RME.",
-            "Menyiapkan obat dan menyertakan lembar verifikasi double check farmasi.",
+            'Memverifikasi ketepatan dosis, rute pemberian, dan indikasi klinis pada RME serta menyertakan lembar verifikasi double-check farmasi.',
           ],
-          leadTime: "10 Menit",
-          pelaksana: "Apoteker Farmasi Rawat Inap",
+          pelaksana: 'Apoteker Farmasi Rawat Inap',
         },
         {
-          noProses: "3",
-          judulTahapan: "INDEPENDENT DOUBLE-CHECK SEBELUM PEMBERIAN KE PASIEN",
+          noProses: 'D.2.3',
+          judulTahapan: 'Independent Double-Check Sebelum Pemberian',
           langkah: [
-            "Perawat 1 membacakan identitas pasien, nama obat, dosis, cara pemberian, dan waktu.",
-            "Perawat 2 melakukan konfirmasi ulang secara terpisah pada catatan instruksi medis dokter.",
-            "Kedua perawat menandatangani lembar pemberian obat.",
+            'Perawat 1 dan Perawat 2 melakukan verifikasi independen terhadap prinsip 7 Benar Pemberian Obat dan menandatangani catatan pemberian obat.',
           ],
-          leadTime: "5 Menit",
-          pelaksana: "Perawat Primer & Perawat Asosiet",
+          pelaksana: 'Perawat Primer & Perawat Asosiet',
         },
       ],
       tanggungJawabUnit: [
         {
-          unit: "Instalasi Farmasi",
+          unit: 'Instalasi Farmasi',
           tugas: [
-            "Menyusun dan memperbarui daftar obat High Alert berkala setiap tahun bersama KFT.",
-            "Melakukan audit penyimpanan obat high alert di seluruh unit setiap bulan.",
+            'Menyusun dan memperbarui daftar obat High Alert berkala setiap tahun bersama KFT.',
+            'Melakukan audit penyimpanan obat high alert di seluruh unit setiap bulan.',
           ],
         },
         {
-          unit: "Bidang Keperawatan",
+          unit: 'Bidang Keperawatan',
           tugas: [
-            "Melatih seluruh staf perawat mengenai teknik independent double-check.",
-            "Melaporkan insiden nyaris cedera (KNC) ke Komite Keselamatan Pasien dalam kurun waktu 1x24 jam.",
+            'Melatih seluruh staf perawat mengenai teknik independent double-check.',
+            'Melaporkan insiden nyaris cedera (KNC) ke Komite Keselamatan Pasien dalam kurun waktu 1x24 jam.',
           ],
         },
       ],
       formulirPendukung: {
         dokumenTerkait: [
-          "Daftar Resmi Obat High Alert & LASA RS Semen Gresik.",
-          "Label Stiker Merah HIGH ALERT dan Stiker Kuning LASA.",
-          "Lembar Catatan Pemberian Obat Terintegrasi (CPOT).",
+          'Daftar Resmi Obat High Alert & LASA RS Semen Gresik.',
+          'Label Stiker Merah HIGH ALERT dan Stiker Kuning LASA.',
+          'Lembar Catatan Pemberian Obat Terintegrasi (CPOT).',
         ],
         riwayatPerubahan: [
           {
-            tanggal: "15 September 2026",
-            versi: "Versi 2.0",
-            deskripsi:
-              "Revisi penambahan daftar obat sitotoksik dan anestesi parenteral.",
+            tanggal: '15 September 2026',
+            versi: 'Versi 2.0',
+            deskripsi: 'Revisi penambahan daftar obat sitotoksik dan anestesi parenteral.',
           },
         ],
       },

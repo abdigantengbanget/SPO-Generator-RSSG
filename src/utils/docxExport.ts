@@ -18,6 +18,8 @@ import {
   LineRuleType,
   Header,
   PageNumber,
+  ISectionOptions,
+  TabStopType,
 } from "docx";
 import { SpoDocument, FlowNode } from "../types/spo";
 import { buildFlowchartSvgMarkup } from "./flowchartHelper";
@@ -30,7 +32,6 @@ const COLOR_SLATE_900 = "0F172A";
 const COLOR_SLATE_800 = "1E293B";
 const COLOR_SLATE_700 = "334155";
 const COLOR_SLATE_500 = "64748B";
-const COLOR_SLATE_400 = "94A3B8";
 const COLOR_WHITE = "FFFFFF";
 const BG_SLATE_50 = "F8FAFC";
 const BG_GRID4_HEADER = "4472C4";
@@ -62,9 +63,20 @@ const BORDER_GRID4_BODY = {
   right: { style: BorderStyle.SINGLE, size: 6, color: "8EA9DB" },
 };
 
-const CELL_MARGIN_STANDARD = { top: 100, bottom: 100, left: 120, right: 120 };
-const CELL_MARGIN_COMPACT = { top: 80, bottom: 80, left: 100, right: 100 };
-const CELL_MARGIN_WIDE = { top: 120, bottom: 120, left: 140, right: 140 };
+const CELL_MARGIN_STANDARD = { top: 65, bottom: 65, left: 100, right: 100 };
+const CELL_MARGIN_COMPACT = { top: 55, bottom: 55, left: 90, right: 90 };
+const CELL_MARGIN_WIDE = { top: 75, bottom: 75, left: 110, right: 110 };
+
+const LINE_PROSE = 360; // 1.5 spasi untuk paragraf narasi
+const LINE_LIST = 276; // 1.15 spasi untuk daftar bernomor
+const LINE_SUBLIST = 264; // 1.1 spasi untuk sub-poin a, b, c
+const LINE_TABLE = 264; // 1.1 spasi di dalam sel tabel
+
+type DocChild = NonNullable<ISectionOptions["children"]>[number];
+
+function toAlphaMarker(idx: number): string {
+  return String.fromCharCode(97 + (idx % 26));
+}
 
 function makeRun(
   text: string,
@@ -108,33 +120,55 @@ function makeDynamicPageNumberParagraph(): Paragraph {
       new TextRun({
         children: [PageNumber.CURRENT],
         font,
-        size: 24,
+        size: 22,
         color: COLOR_SLATE_900,
       }),
-      new TextRun({ text: " dari ", font, size: 24, color: COLOR_SLATE_900 }),
+      new TextRun({ text: " dari ", font, size: 22, color: COLOR_SLATE_900 }),
       new TextRun({
         children: [PageNumber.TOTAL_PAGES],
         font,
-        size: 24,
+        size: 22,
         color: COLOR_SLATE_900,
       }),
     ],
   });
 }
 
-function makeSectionHeading(text: string, spacingBefore = 240): Paragraph {
+function makeSectionHeading(text: string, spacingBefore = 200): Paragraph {
+  const match = text.match(/^([A-F]\.)\s+(.+)$/);
+  if (match) {
+    return new Paragraph({
+      heading: HeadingLevel.HEADING_2,
+      keepNext: true,
+      tabStops: [{ type: TabStopType.LEFT, position: 420 }],
+      indent: { left: 420, hanging: 420 },
+      spacing: {
+        before: spacingBefore,
+        after: 60,
+        line: LINE_LIST,
+        lineRule: LineRuleType.AUTO,
+      },
+      children: [
+        makeRun(`${match[1]}\t${match[2].toUpperCase()}`, {
+          size: 24, // 12pt Calibri
+          bold: true,
+          color: COLOR_SLATE_900,
+        }),
+      ],
+    });
+  }
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
     keepNext: true,
     spacing: {
       before: spacingBefore,
-      after: 110,
-      line: 280,
+      after: 60,
+      line: LINE_LIST,
       lineRule: LineRuleType.AUTO,
     },
     children: [
       makeRun(text.toUpperCase(), {
-        size: 24, // 12pt (matches text-base)
+        size: 24, // 12pt Calibri
         bold: true,
         color: COLOR_SLATE_900,
       }),
@@ -144,15 +178,39 @@ function makeSectionHeading(text: string, spacingBefore = 240): Paragraph {
 
 function makeSubHeading(
   text: string,
-  spacingBefore = 140,
+  spacingBefore = 120,
   uppercase = false,
+  leftIndent = 420,
 ): Paragraph {
+  const match = text.match(/^([A-F]\.\d+)\s+(.+)$/);
+  if (match && leftIndent) {
+    const labelText = uppercase ? match[2].toUpperCase() : match[2];
+    return new Paragraph({
+      keepNext: true,
+      tabStops: [{ type: TabStopType.LEFT, position: 900 }],
+      indent: { left: 900, hanging: 900 - leftIndent },
+      spacing: {
+        before: spacingBefore,
+        after: 50,
+        line: LINE_LIST,
+        lineRule: LineRuleType.AUTO,
+      },
+      children: [
+        makeRun(`${match[1]}\t${labelText}`, {
+          size: 24, // 12pt Calibri
+          bold: true,
+          color: uppercase ? COLOR_SLATE_900 : COLOR_SLATE_800,
+        }),
+      ],
+    });
+  }
   return new Paragraph({
     keepNext: true,
+    indent: leftIndent ? { left: leftIndent } : undefined,
     spacing: {
       before: spacingBefore,
-      after: 90,
-      line: 280,
+      after: 50,
+      line: LINE_LIST,
       lineRule: LineRuleType.AUTO,
     },
     children: [
@@ -160,6 +218,51 @@ function makeSubHeading(
         size: 24, // 12pt Calibri
         bold: true,
         color: uppercase ? COLOR_SLATE_900 : COLOR_SLATE_800,
+      }),
+    ],
+  });
+}
+
+function makeSubSubHeading(
+  text: string,
+  spacingBefore = 100,
+  leftIndent = 900,
+): Paragraph {
+  const match = text.match(/^([A-F]\.\d+\.\d+)\s+(.+)$/);
+  if (match && leftIndent) {
+    return new Paragraph({
+      keepNext: true,
+      tabStops: [{ type: TabStopType.LEFT, position: 1540 }],
+      indent: { left: 1540, hanging: 1540 - leftIndent },
+      spacing: {
+        before: spacingBefore,
+        after: 50,
+        line: LINE_SUBLIST,
+        lineRule: LineRuleType.AUTO,
+      },
+      children: [
+        makeRun(`${match[1]}\t${match[2]}`, {
+          size: 22, // 11pt Calibri bold
+          bold: true,
+          color: COLOR_SLATE_900,
+        }),
+      ],
+    });
+  }
+  return new Paragraph({
+    keepNext: true,
+    indent: leftIndent ? { left: leftIndent } : undefined,
+    spacing: {
+      before: spacingBefore,
+      after: 50,
+      line: LINE_SUBLIST,
+      lineRule: LineRuleType.AUTO,
+    },
+    children: [
+      makeRun(text, {
+        size: 22, // 11pt Calibri bold
+        bold: true,
+        color: COLOR_SLATE_900,
       }),
     ],
   });
@@ -184,7 +287,7 @@ async function svgToPngBytes(
 
       img.onload = () => {
         try {
-          const scale = 2.5; // High-DPI crisp diagram output in Word
+          const scale = 2.5;
           const canvas = document.createElement("canvas");
           canvas.width = Math.round(width * scale);
           canvas.height = Math.round(height * scale);
@@ -271,7 +374,6 @@ async function svgToSlicedPngBuffers(
           const targetW = Math.round(width * widthScale);
           const maxSliceSvgH = Math.floor(maxDocxHeightPerPage / widthScale);
 
-          // Fits comfortably on a single A4 page at full width
           if (height <= maxSliceSvgH) {
             fullCanvas.toBlob(
               async (pngBlob) => {
@@ -294,7 +396,6 @@ async function svgToSlicedPngBuffers(
             return;
           }
 
-          // Compute safe vertical cut points strictly between node rows so no symbol is clipped
           const sortedIntervals = [...nodes]
             .map((n) => ({
               top: Math.max(44, n.y || 0),
@@ -311,7 +412,7 @@ async function svgToSlicedPngBuffers(
             }
           }
 
-          const headerH = 44; // Repeat swimlane actor header bar on continuation slices
+          const headerH = 44;
           const slices: {
             startY: number;
             endY: number;
@@ -428,9 +529,9 @@ async function svgToSlicedPngBuffers(
 }
 
 export async function exportToDocx(spo: SpoDocument): Promise<void> {
+  const isNonKlinis = spo.jenisSpo === "non_klinis";
   const branding = getInstitutionBranding(spo.metadata?.institusi);
 
-  // Fetch active institution logo bytes once, then build fresh Paragraph/ImageRun nodes per table
   let logoImageBytes: ArrayBuffer | null = null;
   let logoImageType: "jpg" | "png" = "png";
   try {
@@ -551,7 +652,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               children: [
                 makeRun("No. Dokumen", {
                   bold: true,
-                  size: 24,
+                  size: 22,
                   color: COLOR_SLATE_700,
                 }),
               ],
@@ -561,7 +662,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               spacing: { after: 0, line: 240 },
               children: [
                 makeRun(spo.metadata.noDokumen || "-", {
-                  size: 24,
+                  size: 22,
                   color: COLOR_SLATE_900,
                 }),
               ],
@@ -580,7 +681,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               children: [
                 makeRun("No. Revisi", {
                   bold: true,
-                  size: 24,
+                  size: 22,
                   color: COLOR_SLATE_700,
                 }),
               ],
@@ -590,7 +691,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               spacing: { after: 0, line: 240 },
               children: [
                 makeRun(spo.metadata.noRevisi || "0", {
-                  size: 24,
+                  size: 22,
                   color: COLOR_SLATE_900,
                 }),
               ],
@@ -609,7 +710,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               children: [
                 makeRun("Halaman", {
                   bold: true,
-                  size: 24,
+                  size: 22,
                   color: COLOR_SLATE_700,
                 }),
               ],
@@ -621,6 +722,41 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     }),
   ];
 
+  const kopControlParagraphs: Paragraph[] = [];
+  if (spo.metadata.kodeFormulir?.trim()) {
+    kopControlParagraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: {
+          before: 0,
+          after: spo.metadata.revisiFormulir?.trim() ? 0 : 60,
+          line: 220,
+        },
+        children: [
+          makeRun(spo.metadata.kodeFormulir.trim(), {
+            size: 18,
+            color: COLOR_SLATE_700,
+          }),
+        ],
+      }),
+    );
+  }
+  if (spo.metadata.revisiFormulir?.trim()) {
+    kopControlParagraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.RIGHT,
+        spacing: { before: 0, after: 60, line: 220 },
+        children: [
+          makeRun(spo.metadata.revisiFormulir.trim(), {
+            italics: true,
+            size: 18,
+            color: COLOR_SLATE_700,
+          }),
+        ],
+      }),
+    );
+  }
+
   // =========================================================================
   // KOP / HEADER TABLE HALAMAN 1 (22% | 26% | 26% | 26% = [2246, 2653, 2653, 2654])
   // =========================================================================
@@ -631,7 +767,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     borders: BORDER_THIN_BLACK,
     rows: [
       ...buildKopTopRows(102),
-      // Row 3: SPO | Tanggal terbit | Ditetapkan Kepala RS
+      // Row 3: STANDAR PROSEDUR OPERASIONAL (SPO) | Tanggal terbit | Ditetapkan Kepala RS
       new TableRow({
         cantSplit: true,
         height: { value: 1450, rule: HeightRule.ATLEAST },
@@ -644,13 +780,34 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { before: 0, after: 0 },
+                spacing: { before: 0, after: 20, line: 240 },
                 children: [
-                  makeRun("SPO", {
+                  makeRun("STANDAR PROSEDUR", {
                     bold: true,
-                    size: 30, // 15pt (matches text-xl)
+                    size: 22,
                     color: COLOR_SLATE_900,
-                    characterSpacing: 50,
+                  }),
+                ],
+              }),
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 20, line: 240 },
+                children: [
+                  makeRun("OPERASIONAL", {
+                    bold: true,
+                    size: 22,
+                    color: COLOR_SLATE_900,
+                  }),
+                ],
+              }),
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                spacing: { before: 0, after: 0, line: 240 },
+                children: [
+                  makeRun("(SPO)", {
+                    bold: true,
+                    size: 22,
+                    color: COLOR_SLATE_900,
                   }),
                 ],
               }),
@@ -666,9 +823,9 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 alignment: AlignmentType.CENTER,
                 spacing: { after: 30, line: 240 },
                 children: [
-                  makeRun("Tanggal terbit", {
+                  makeRun("Tanggal Terbit", {
                     bold: true,
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_700,
                   }),
                 ],
@@ -678,7 +835,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 spacing: { after: 0, line: 240 },
                 children: [
                   makeRun(spo.metadata.tanggalTerbit || "-", {
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_900,
                   }),
                 ],
@@ -698,7 +855,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   makeRun("Ditetapkan,", {
                     bold: true,
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_700,
                   }),
                 ],
@@ -710,7 +867,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                   makeRun(
                     spo.metadata.kepalaRumahSakitJabatan?.trim() ||
                       "Kepala Rumah Sakit",
-                    { size: 24, color: COLOR_SLATE_800 },
+                    { size: 22, color: COLOR_SLATE_800 },
                   ),
                 ],
               }),
@@ -722,11 +879,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                     ? makeRun(spo.metadata.kepalaRumahSakit.trim(), {
                         bold: true,
                         underline: true,
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_900,
                       })
                     : makeRun("________________________", {
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_700,
                       }),
                 ],
@@ -738,183 +895,6 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     ],
   });
 
-  // =========================================================================
-  // BODY SECTIONS A, B, C
-  // =========================================================================
-  const bodyParagraphs: Paragraph[] = [
-    new Paragraph({ text: "", spacing: { before: 120, after: 80 } }),
-
-    // A. PENGERTIAN
-    makeSectionHeading("A. PENGERTIAN", 120),
-    makeSubHeading("A.1 Definisi", 80),
-    new Paragraph({
-      alignment: AlignmentType.JUSTIFIED,
-      spacing: { after: 100 },
-      children: [
-        makeRun(
-          "Untuk menyamakan persepsi operasional di seluruh unit, batasan istilah dalam prosedur ini ditetapkan sebagai berikut:",
-          { size: 22, color: COLOR_SLATE_700 },
-        ),
-      ],
-    }),
-  ];
-
-  // A.1 Definisi items
-  if (spo.pengertian.definisi.length > 0) {
-    spo.pengertian.definisi.forEach((def, index) => {
-      bodyParagraphs.push(
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          indent: { left: 320, hanging: 240 },
-          spacing: { after: 90 },
-          children: [
-            makeRun(`${index + 1}. `, {
-              bold: true,
-              size: 22,
-              color: COLOR_SLATE_900,
-            }),
-            makeRun(`${def.istilah}: `, {
-              bold: true,
-              size: 22,
-              color: COLOR_SLATE_900,
-            }),
-            makeRun(def.penjelasan, { size: 22, color: COLOR_SLATE_800 }),
-          ],
-        }),
-      );
-    });
-  } else {
-    bodyParagraphs.push(
-      new Paragraph({
-        spacing: { after: 90 },
-        children: [
-          makeRun("Belum ada definisi istilah yang ditambahkan.", {
-            italics: true,
-            size: 22,
-            color: COLOR_SLATE_500,
-          }),
-        ],
-      }),
-    );
-  }
-
-  // A.2 Ruang Lingkup
-  bodyParagraphs.push(
-    makeSubHeading("A.2 Ruang Lingkup", 140),
-    new Paragraph({
-      alignment: AlignmentType.JUSTIFIED,
-      spacing: { after: 90 },
-      children: [
-        makeRun(
-          spo.pengertian.ruangLingkup.pengantar ||
-            "Prosedur ini berlaku di lingkungan Rumah Sakit dan mengikat seluruh unit pelayanan terkait:",
-          { size: 22, color: COLOR_SLATE_700 },
-        ),
-      ],
-    }),
-  );
-
-  spo.pengertian.ruangLingkup.unitList.forEach((unit, idx) => {
-    bodyParagraphs.push(
-      new Paragraph({
-        indent: { left: 420, hanging: 240 },
-        spacing: { after: 60 },
-        children: [
-          makeRun(`${idx + 1}. `, {
-            bold: true,
-            size: 22,
-            color: COLOR_SLATE_900,
-          }),
-          makeRun(unit, { size: 22, color: COLOR_SLATE_800 }),
-        ],
-      }),
-    );
-  });
-
-  // B. TUJUAN
-  bodyParagraphs.push(
-    makeSectionHeading("B. TUJUAN", 220),
-    new Paragraph({
-      alignment: AlignmentType.JUSTIFIED,
-      spacing: { after: 100 },
-      children: [
-        makeRun(
-          "Prosedur ini bertujuan untuk menetapkan standar operasional dalam mengelola dan memitigasi risiko operasional dengan sasaran:",
-          { size: 22, color: COLOR_SLATE_700 },
-        ),
-      ],
-    }),
-  );
-
-  if (spo.tujuan.length > 0) {
-    spo.tujuan.forEach((tuj) => {
-      bodyParagraphs.push(
-        new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          indent: { left: 420, hanging: 240 },
-          spacing: { after: 90 },
-          children: [
-            makeRun("● ", { size: 18, color: COLOR_SLATE_900 }),
-            makeRun(`${tuj.judulTujuan}: `, {
-              bold: true,
-              size: 22,
-              color: COLOR_SLATE_900,
-            }),
-            makeRun(tuj.deskripsi, { size: 22, color: COLOR_SLATE_800 }),
-          ],
-        }),
-      );
-    });
-  } else {
-    bodyParagraphs.push(
-      new Paragraph({
-        spacing: { after: 90 },
-        children: [
-          makeRun("Belum ada sasaran tujuan yang ditambahkan.", {
-            italics: true,
-            size: 22,
-            color: COLOR_SLATE_500,
-          }),
-        ],
-      }),
-    );
-  }
-
-  // C. KEBIJAKAN
-  bodyParagraphs.push(
-    makeSectionHeading("C. KEBIJAKAN", 220),
-    makeSubHeading("C.1 Ketentuan Kebijakan", 80),
-  );
-
-  spo.kebijakan.ketentuan.forEach((k, idx) => {
-    bodyParagraphs.push(
-      new Paragraph({
-        alignment: AlignmentType.JUSTIFIED,
-        indent: { left: 320, hanging: 240 },
-        spacing: { after: 90 },
-        children: [
-          makeRun(`${idx + 1}. `, {
-            bold: true,
-            size: 22,
-            color: COLOR_SLATE_900,
-          }),
-          makeRun(k, { size: 22, color: COLOR_SLATE_800 }),
-        ],
-      }),
-    );
-  });
-
-  bodyParagraphs.push(
-    makeSubHeading(
-      "C.2 Analisis Risiko & Mitigasi (Risk Register Operasional)",
-      180,
-    ),
-  );
-
-  // =========================================================================
-  // C.2 RISK REGISTER TABLE (8% | 22% | 20% | 25% | 25% = [816, 2245, 2041, 2552, 2552])
-  // Gaya Word: Grid Table 4 - Accent 1
-  // =========================================================================
   const grid4HeaderShading = {
     type: ShadingType.CLEAR,
     fill: BG_GRID4_HEADER,
@@ -931,13 +911,434 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     color: "auto",
   };
 
+  // =========================================================================
+  // BODY SECTIONS A, B, C
+  // =========================================================================
+  const bodyParagraphs: Paragraph[] = [
+    new Paragraph({ text: "", spacing: { before: 80, after: 40 } }),
+
+    // A. PENGERTIAN
+    makeSectionHeading("A. PENGERTIAN", 80),
+    makeSubHeading("A.1 Definisi", 60),
+  ];
+
+  const hasDefinisiNarasi = Boolean(spo.pengertian.definisiNarasi?.trim());
+  const hasDefinisiItems = (spo.pengertian.definisi || []).length > 0;
+
+  if (hasDefinisiNarasi) {
+    bodyParagraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        indent: { left: 900 },
+        spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun(spo.pengertian.definisiNarasi!.trim(), {
+            size: 22,
+            color: COLOR_SLATE_800,
+          }),
+        ],
+      }),
+    );
+  }
+
+  if (hasDefinisiItems) {
+    spo.pengertian.definisi.forEach((def, index) => {
+      bodyParagraphs.push(
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          indent: { left: 1180, hanging: 280 },
+          spacing: { after: 90, line: LINE_LIST, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun(`${index + 1}. `, {
+              bold: true,
+              size: 22,
+              color: COLOR_SLATE_900,
+            }),
+            makeRun(`${def.istilah}: `, {
+              bold: true,
+              size: 22,
+              color: COLOR_SLATE_900,
+            }),
+            makeRun(def.penjelasan, { size: 22, color: COLOR_SLATE_800 }),
+          ],
+        }),
+      );
+    });
+  }
+
+  if (!hasDefinisiNarasi && !hasDefinisiItems) {
+    bodyParagraphs.push(
+      new Paragraph({
+        indent: { left: 900 },
+        spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun("Belum ada definisi yang ditambahkan.", {
+            italics: true,
+            size: 22,
+            color: COLOR_SLATE_500,
+          }),
+        ],
+      }),
+    );
+  }
+
+  // A.2 Ruang Lingkup (a., b., c.)
+  bodyParagraphs.push(
+    makeSubHeading("A.2 Ruang Lingkup", 120),
+    new Paragraph({
+      alignment: AlignmentType.JUSTIFIED,
+      indent: { left: 900 },
+      spacing: { after: 60, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+      children: [
+        makeRun(
+          spo.pengertian.ruangLingkup.pengantar ||
+            (isNonKlinis
+              ? "Ruang lingkup prosedur operasional ini mencakup:"
+              : "SPO ini mengatur seluruh rangkaian proses pelayanan di lingkungan Rumah Sakit, meliputi:"),
+          { size: 22, color: COLOR_SLATE_800 },
+        ),
+      ],
+    }),
+  );
+
+  spo.pengertian.ruangLingkup.unitList.forEach((unit, idx) => {
+    bodyParagraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        indent: { left: 1420, hanging: 260 },
+        spacing: { after: 30, line: LINE_SUBLIST, lineRule: LineRuleType.AUTO },
+        children: [
+          makeRun(`${toAlphaMarker(idx)}. `, {
+            bold: true,
+            size: 22,
+            color: COLOR_SLATE_900,
+          }),
+          makeRun(unit, { size: 22, color: COLOR_SLATE_800 }),
+        ],
+      }),
+    );
+  });
+
+  if (spo.pengertian.ruangLingkup.penutup?.trim()) {
+    bodyParagraphs.push(
+      new Paragraph({
+        alignment: AlignmentType.JUSTIFIED,
+        indent: { left: 900 },
+        spacing: {
+          before: 60,
+          after: 80,
+          line: LINE_PROSE,
+          lineRule: LineRuleType.AUTO,
+        },
+        children: [
+          makeRun(spo.pengertian.ruangLingkup.penutup.trim(), {
+            size: 22,
+            color: COLOR_SLATE_800,
+          }),
+        ],
+      }),
+    );
+  }
+
+  // B. TUJUAN
+  if (isNonKlinis) {
+    bodyParagraphs.push(makeSectionHeading("B. TUJUAN", 180));
+    if (spo.tujuan.length > 0) {
+      spo.tujuan.forEach((tuj, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            tabStops: [{ type: TabStopType.LEFT, position: 700 }],
+            indent: { left: 700, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}.\t`, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              ...(tuj.judulTujuan?.trim()
+                ? [
+                    makeRun(`${tuj.judulTujuan}: `, {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_SLATE_900,
+                    }),
+                  ]
+                : []),
+              makeRun(tuj.deskripsi, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else if ((spo.tujuanKhusus || []).length > 0) {
+      spo.tujuanKhusus!.forEach((item, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            tabStops: [{ type: TabStopType.LEFT, position: 700 }],
+            indent: { left: 700, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}.\t`, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(item, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else {
+      bodyParagraphs.push(
+        new Paragraph({
+          indent: { left: 420 },
+          spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada tujuan yang ditambahkan.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+  } else {
+    bodyParagraphs.push(
+      makeSectionHeading("B. TUJUAN", 180),
+      makeSubHeading("B.1 Tujuan Umum", 60),
+    );
+
+    if (spo.tujuanUmum?.trim()) {
+      bodyParagraphs.push(
+        new Paragraph({
+          alignment: AlignmentType.JUSTIFIED,
+          indent: { left: 900 },
+          spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun(spo.tujuanUmum.trim(), {
+              size: 22,
+              color: COLOR_SLATE_800,
+            }),
+          ],
+        }),
+      );
+    } else {
+      bodyParagraphs.push(
+        new Paragraph({
+          indent: { left: 900 },
+          spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada tujuan umum yang ditambahkan.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+
+    bodyParagraphs.push(makeSubHeading("B.2 Tujuan Khusus", 100));
+
+    const tujuanKhususList = spo.tujuanKhusus || [];
+    if (tujuanKhususList.length > 0) {
+      tujuanKhususList.forEach((item, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(item, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else if (spo.tujuan.length > 0) {
+      spo.tujuan.forEach((tuj, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(`${tuj.judulTujuan}: `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(tuj.deskripsi, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else {
+      bodyParagraphs.push(
+        new Paragraph({
+          indent: { left: 900 },
+          spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada tujuan khusus yang ditambahkan.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+  }
+
+  // C. KEBIJAKAN
+  if (isNonKlinis) {
+    bodyParagraphs.push(
+      makeSectionHeading("C. KEBIJAKAN", 180),
+      makeSubHeading("C.1 Ketentuan Kebijakan", 60),
+    );
+
+    if (spo.kebijakan.ketentuan.length > 0) {
+      spo.kebijakan.ketentuan.forEach((k, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(k, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    }
+
+    bodyParagraphs.push(
+      makeSubHeading("C.2 Risiko & Mitigasi (Risk Register Operasional)", 140),
+    );
+  } else {
+    bodyParagraphs.push(
+      makeSectionHeading("C. KEBIJAKAN", 180),
+      makeSubHeading("C.1 Pedoman", 60),
+    );
+
+    const pedomanList = spo.kebijakan.pedoman || [];
+    if (pedomanList.length > 0) {
+      pedomanList.forEach((ped, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(ped, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else {
+      bodyParagraphs.push(
+        new Paragraph({
+          indent: { left: 900 },
+          spacing: { after: 80, line: LINE_PROSE, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada pedoman acuan yang ditambahkan.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+
+    bodyParagraphs.push(makeSubHeading("C.2 Kebijakan", 100));
+
+    if (spo.kebijakan.ketentuan.length > 0) {
+      spo.kebijakan.ketentuan.forEach((k, idx) => {
+        bodyParagraphs.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(k, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    }
+
+    bodyParagraphs.push(
+      makeSubHeading("C.3 Risiko & Mitigasi (Risk Register Operasional)", 140),
+    );
+  }
+
+  // =========================================================================
+  // C.3 RISK REGISTER TABLE (Full margin width 10206 = [919, 2143, 2041, 2552, 2551])
+  // Gaya Word: Grid Table 4 - Accent 1
+  // =========================================================================
   const riskTableRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
       cantSplit: true,
       children: [
         new TableCell({
-          width: { size: 816, type: WidthType.DXA },
+          width: { size: 919, type: WidthType.DXA },
           verticalAlign: VerticalAlignTable.CENTER,
           shading: grid4HeaderShading,
           margins: CELL_MARGIN_STANDARD,
@@ -945,15 +1346,19 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("KODE", { bold: true, size: 22, color: COLOR_WHITE }),
+                makeRun("Kode", { bold: true, size: 22, color: COLOR_WHITE }),
               ],
             }),
           ],
         }),
         new TableCell({
-          width: { size: 2245, type: WidthType.DXA },
+          width: { size: 2143, type: WidthType.DXA },
           verticalAlign: VerticalAlignTable.CENTER,
           shading: grid4HeaderShading,
           margins: CELL_MARGIN_STANDARD,
@@ -961,9 +1366,13 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("PROSES / AKTIVITAS", {
+                makeRun("Proses / Aktivitas", {
                   bold: true,
                   size: 22,
                   color: COLOR_WHITE,
@@ -981,9 +1390,13 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("NAMA RISIKO", {
+                makeRun("Nama Risiko", {
                   bold: true,
                   size: 22,
                   color: COLOR_WHITE,
@@ -1001,9 +1414,13 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("DESKRIPSI RISIKO", {
+                makeRun("Deskripsi Risiko", {
                   bold: true,
                   size: 22,
                   color: COLOR_WHITE,
@@ -1013,7 +1430,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           ],
         }),
         new TableCell({
-          width: { size: 2552, type: WidthType.DXA },
+          width: { size: 2551, type: WidthType.DXA },
           verticalAlign: VerticalAlignTable.CENTER,
           shading: grid4HeaderShading,
           margins: CELL_MARGIN_STANDARD,
@@ -1021,9 +1438,13 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("PENGENDALIAN RISIKO / MITIGASI", {
+                makeRun("Pengendalian Risiko / Mitigasi", {
                   bold: true,
                   size: 22,
                   color: COLOR_WHITE,
@@ -1044,7 +1465,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           cantSplit: true,
           children: [
             new TableCell({
-              width: { size: 816, type: WidthType.DXA },
+              width: { size: 919, type: WidthType.DXA },
               verticalAlign: VerticalAlignTable.TOP,
               shading: rowShading,
               margins: CELL_MARGIN_STANDARD,
@@ -1052,7 +1473,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               children: [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
-                  spacing: { after: 0 },
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
                   children: [
                     makeRun(r.kode, {
                       bold: true,
@@ -1064,14 +1489,18 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               ],
             }),
             new TableCell({
-              width: { size: 2245, type: WidthType.DXA },
+              width: { size: 2143, type: WidthType.DXA },
               verticalAlign: VerticalAlignTable.TOP,
               shading: rowShading,
               margins: CELL_MARGIN_STANDARD,
               borders: BORDER_GRID4_BODY,
               children: [
                 new Paragraph({
-                  spacing: { after: 0 },
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
                   children: [
                     makeRun(r.proses, {
                       bold: true,
@@ -1090,7 +1519,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               borders: BORDER_GRID4_BODY,
               children: [
                 new Paragraph({
-                  spacing: { after: 0 },
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
                   children: [
                     makeRun(r.namaRisiko, {
                       bold: true,
@@ -1110,7 +1543,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               children: [
                 new Paragraph({
                   alignment: AlignmentType.JUSTIFIED,
-                  spacing: { after: 0 },
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
                   children: [
                     makeRun(r.deskripsiRisiko, {
                       size: 22,
@@ -1121,7 +1558,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
               ],
             }),
             new TableCell({
-              width: { size: 2552, type: WidthType.DXA },
+              width: { size: 2551, type: WidthType.DXA },
               verticalAlign: VerticalAlignTable.TOP,
               shading: rowShading,
               margins: CELL_MARGIN_STANDARD,
@@ -1131,7 +1568,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                   new Paragraph({
                     alignment: AlignmentType.JUSTIFIED,
                     indent: { left: 260, hanging: 200 },
-                    spacing: { after: mIdx === r.mitigasi.length - 1 ? 0 : 50 },
+                    spacing: {
+                      after: mIdx === r.mitigasi.length - 1 ? 0 : 30,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
                     children: [
                       makeRun(`${mIdx + 1}. `, {
                         size: 22,
@@ -1159,7 +1600,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { after: 0 },
+                spacing: {
+                  after: 0,
+                  line: LINE_TABLE,
+                  lineRule: LineRuleType.AUTO,
+                },
                 children: [
                   makeRun("Belum ada data identifikasi risiko operasional.", {
                     italics: true,
@@ -1177,102 +1622,681 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
 
   const riskTable = new Table({
     width: { size: 10206, type: WidthType.DXA },
-    columnWidths: [816, 2245, 2041, 2552, 2552],
+    columnWidths: [919, 2143, 2041, 2552, 2551],
     layout: TableLayoutType.FIXED,
     borders: BORDER_GRID4_BODY,
     rows: riskTableRows,
   });
 
   // =========================================================================
-  // D.1 PROSEDUR PELAKSANAAN TABLE (10% | 52% | 14% | 24% = [1021, 5307, 1429, 2449])
+  // SECTION D: PROSEDUR
+  // =========================================================================
+  const persiapanDocChildren: DocChild[] = isNonKlinis
+    ? [makeSectionHeading("D. PROSEDUR OPERASIONAL", 200)]
+    : [
+        makeSectionHeading("D. PROSEDUR PELAKSANAAN", 200),
+        makeSubHeading("D.1 Persiapan", 60),
+        makeSubSubHeading("D.1.1 Persiapan Pasien", 60),
+      ];
+
+  const persiapan = spo.persiapan;
+  if (!isNonKlinis) {
+    if (persiapan && persiapan.persiapanPasien.length > 0) {
+      persiapan.persiapanPasien.forEach((item, idx) => {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1820, hanging: 280 },
+            spacing: {
+              after: item.subPoin && item.subPoin.length > 0 ? 40 : 90,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(item.teks, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+        if (item.subPoin && item.subPoin.length > 0) {
+          item.subPoin.forEach((sub, sIdx) => {
+            persiapanDocChildren.push(
+              new Paragraph({
+                alignment: AlignmentType.JUSTIFIED,
+                indent: { left: 2080, hanging: 260 },
+                spacing: {
+                  after: sIdx === item.subPoin!.length - 1 ? 80 : 30,
+                  line: LINE_SUBLIST,
+                  lineRule: LineRuleType.AUTO,
+                },
+                children: [
+                  makeRun(`${toAlphaMarker(sIdx)}. `, {
+                    size: 22,
+                    color: COLOR_SLATE_900,
+                  }),
+                  makeRun(sub, { size: 22, color: COLOR_SLATE_800 }),
+                ],
+              }),
+            );
+          });
+        }
+      });
+    } else {
+      persiapanDocChildren.push(
+        new Paragraph({
+          indent: { left: 1540 },
+          spacing: { after: 70, line: LINE_LIST, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada butir persiapan pasien.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+
+    persiapanDocChildren.push(
+      makeSubSubHeading("D.1.2 Persiapan Petugas", 100),
+    );
+
+    const pp = persiapan?.persiapanPetugas;
+    const hasAnyPetugas =
+      Boolean(pp?.pengantar?.trim()) ||
+      (pp?.daftarPetugas || []).length > 0 ||
+      Boolean(pp?.catatanTambahan?.trim()) ||
+      (pp?.tabelKompetensi || []).length > 0;
+
+    if (hasAnyPetugas && pp) {
+      if (pp.pengantar?.trim()) {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1540 },
+            spacing: {
+              after: 70,
+              line: LINE_PROSE,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(pp.pengantar.trim(), {
+                size: 22,
+                color: COLOR_SLATE_800,
+              }),
+            ],
+          }),
+        );
+      }
+      (pp.daftarPetugas || []).forEach((pt, idx) => {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1820, hanging: 280 },
+            spacing: {
+              after: 70,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(pt, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+      if (pp.catatanTambahan?.trim()) {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1540 },
+            spacing: {
+              before: 30,
+              after: 70,
+              line: LINE_PROSE,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(pp.catatanTambahan.trim(), {
+                size: 22,
+                color: COLOR_SLATE_800,
+              }),
+            ],
+          }),
+        );
+      }
+      if (pp.tabelKompetensi && pp.tabelKompetensi.length > 0) {
+        if (pp.tabelKompetensiTitle?.trim()) {
+          persiapanDocChildren.push(
+            new Paragraph({
+              keepNext: true,
+              indent: { left: 1540 },
+              spacing: {
+                before: 40,
+                after: 60,
+                line: LINE_LIST,
+                lineRule: LineRuleType.AUTO,
+              },
+              children: [
+                makeRun(pp.tabelKompetensiTitle.trim(), {
+                  bold: true,
+                  size: 22,
+                  color: COLOR_SLATE_900,
+                }),
+              ],
+            }),
+          );
+        }
+
+        // 4 columns indented Level 3 (1540 twips): width 8666 twips = [780, 1213, 3640, 3033]
+        const compRows: TableRow[] = [
+          new TableRow({
+            tableHeader: true,
+            cantSplit: true,
+            children: [
+              new TableCell({
+                width: { size: 780, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.CENTER,
+                shading: grid4HeaderShading,
+                margins: CELL_MARGIN_STANDARD,
+                borders: BORDER_GRID4_HEADER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
+                    children: [
+                      makeRun("Derajat", {
+                        bold: true,
+                        size: 22,
+                        color: COLOR_WHITE,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 1213, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.CENTER,
+                shading: grid4HeaderShading,
+                margins: CELL_MARGIN_STANDARD,
+                borders: BORDER_GRID4_HEADER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
+                    children: [
+                      makeRun("Klasifikasi", {
+                        bold: true,
+                        size: 22,
+                        color: COLOR_WHITE,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 3640, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.CENTER,
+                shading: grid4HeaderShading,
+                margins: CELL_MARGIN_STANDARD,
+                borders: BORDER_GRID4_HEADER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
+                    children: [
+                      makeRun("Kriteria Pasien", {
+                        bold: true,
+                        size: 22,
+                        color: COLOR_WHITE,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+              new TableCell({
+                width: { size: 3033, type: WidthType.DXA },
+                verticalAlign: VerticalAlignTable.CENTER,
+                shading: grid4HeaderShading,
+                margins: CELL_MARGIN_STANDARD,
+                borders: BORDER_GRID4_HEADER,
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
+                    children: [
+                      makeRun("Petugas Pendamping", {
+                        bold: true,
+                        size: 22,
+                        color: COLOR_WHITE,
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          ...pp.tabelKompetensi.map((row, idx) => {
+            const rowShading =
+              idx % 2 === 0 ? grid4StripeShading : grid4WhiteShading;
+            return new TableRow({
+              cantSplit: true,
+              children: [
+                new TableCell({
+                  width: { size: 780, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(row.derajat, {
+                          bold: true,
+                          size: 22,
+                          color: COLOR_SLATE_900,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 1213, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(row.klasifikasi, {
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 3640, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.JUSTIFIED,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(row.kriteriaPasien, {
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 3033, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.JUSTIFIED,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(row.petugasPendamping, {
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+              ],
+            });
+          }),
+        ];
+
+        persiapanDocChildren.push(
+          new Table({
+            indent: { size: 1540, type: WidthType.DXA },
+            width: { size: 8666, type: WidthType.DXA },
+            columnWidths: [780, 1213, 3640, 3033],
+            layout: TableLayoutType.FIXED,
+            borders: BORDER_GRID4_BODY,
+            rows: compRows,
+          }),
+        );
+      }
+    } else {
+      persiapanDocChildren.push(
+        new Paragraph({
+          indent: { left: 1540 },
+          spacing: { after: 70, line: LINE_LIST, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada butir persiapan petugas.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+
+    persiapanDocChildren.push(makeSubSubHeading("D.1.3 Persiapan Tempat", 110));
+    if (persiapan && persiapan.persiapanTempat.length > 0) {
+      persiapan.persiapanTempat.forEach((tm, idx) => {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1820, hanging: 280 },
+            spacing: {
+              after: 80,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(tm, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else {
+      persiapanDocChildren.push(
+        new Paragraph({
+          indent: { left: 1540 },
+          spacing: { after: 70, line: LINE_LIST, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada butir persiapan tempat.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+
+    persiapanDocChildren.push(
+      makeSubSubHeading("D.1.4 Persiapan BMHP/Alkes", 110),
+    );
+    if (persiapan && persiapan.persiapanAlkes.length > 0) {
+      persiapan.persiapanAlkes.forEach((alk, idx) => {
+        persiapanDocChildren.push(
+          new Paragraph({
+            alignment: AlignmentType.JUSTIFIED,
+            indent: { left: 1820, hanging: 280 },
+            spacing: {
+              after: 80,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
+            children: [
+              makeRun(`${idx + 1}. `, {
+                bold: true,
+                size: 22,
+                color: COLOR_SLATE_900,
+              }),
+              makeRun(alk, { size: 22, color: COLOR_SLATE_800 }),
+            ],
+          }),
+        );
+      });
+    } else {
+      persiapanDocChildren.push(
+        new Paragraph({
+          indent: { left: 1540 },
+          spacing: { after: 70, line: LINE_LIST, lineRule: LineRuleType.AUTO },
+          children: [
+            makeRun("Belum ada butir persiapan BMHP/Alkes.", {
+              italics: true,
+              size: 22,
+              color: COLOR_SLATE_500,
+            }),
+          ],
+        }),
+      );
+    }
+  } // end if (!isNonKlinis)
+
+  // =========================================================================
+  // URAIAN ALUR PROSEDUR
+  // Non-Klinis (D.1, 4 col): [1020, 5306, 1633, 2247]
+  // Klinis     (D.2, 3 col): [1225, 6532, 2449]
   // Gaya Word: Grid Table 4 - Accent 1
   // =========================================================================
+  const prosedurColumnWidths = isNonKlinis
+    ? [1020, 5306, 1633, 2247]
+    : [1225, 6532, 2449];
   const prosedurTableRows: TableRow[] = [
     new TableRow({
       tableHeader: true,
       cantSplit: true,
-      children: [
-        new TableCell({
-          width: { size: 1021, type: WidthType.DXA },
-          verticalAlign: VerticalAlignTable.CENTER,
-          shading: grid4HeaderShading,
-          margins: CELL_MARGIN_STANDARD,
-          borders: BORDER_GRID4_HEADER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+      children: isNonKlinis
+        ? [
+            new TableCell({
+              width: { size: 1020, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
               children: [
-                makeRun("NO. PROSES", {
-                  bold: true,
-                  size: 22,
-                  color: COLOR_WHITE,
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("No.", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 5306, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("Tahapan & Rincian Aktivitas", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 1633, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("Lead Time", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 2247, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("Petugas Pelaksana", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          ]
+        : [
+            new TableCell({
+              width: { size: 1225, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("No.", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 6532, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("DESKRIPSI", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
+                }),
+              ],
+            }),
+            new TableCell({
+              width: { size: 2449, type: WidthType.DXA },
+              verticalAlign: VerticalAlignTable.CENTER,
+              shading: grid4HeaderShading,
+              margins: CELL_MARGIN_STANDARD,
+              borders: BORDER_GRID4_HEADER,
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.CENTER,
+                  spacing: {
+                    after: 0,
+                    line: LINE_TABLE,
+                    lineRule: LineRuleType.AUTO,
+                  },
+                  children: [
+                    makeRun("Petugas Pelaksana", {
+                      bold: true,
+                      size: 22,
+                      color: COLOR_WHITE,
+                    }),
+                  ],
                 }),
               ],
             }),
           ],
-        }),
-        new TableCell({
-          width: { size: 5307, type: WidthType.DXA },
-          verticalAlign: VerticalAlignTable.CENTER,
-          shading: grid4HeaderShading,
-          margins: CELL_MARGIN_STANDARD,
-          borders: BORDER_GRID4_HEADER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
-              children: [
-                makeRun("TAHAPAN & DESKRIPSI KEGIATAN", {
-                  bold: true,
-                  size: 22,
-                  color: COLOR_WHITE,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 1429, type: WidthType.DXA },
-          verticalAlign: VerticalAlignTable.CENTER,
-          shading: grid4HeaderShading,
-          margins: CELL_MARGIN_STANDARD,
-          borders: BORDER_GRID4_HEADER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
-              children: [
-                makeRun("LEAD TIME", {
-                  bold: true,
-                  size: 22,
-                  color: COLOR_WHITE,
-                }),
-              ],
-            }),
-          ],
-        }),
-        new TableCell({
-          width: { size: 2449, type: WidthType.DXA },
-          verticalAlign: VerticalAlignTable.CENTER,
-          shading: grid4HeaderShading,
-          margins: CELL_MARGIN_STANDARD,
-          borders: BORDER_GRID4_HEADER,
-          children: [
-            new Paragraph({
-              alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
-              children: [
-                makeRun("PELAKSANA / FUNGSI", {
-                  bold: true,
-                  size: 22,
-                  color: COLOR_WHITE,
-                }),
-              ],
-            }),
-          ],
-        }),
-      ],
     }),
   ];
 
@@ -1281,13 +2305,12 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
       const rowShading = idx % 2 === 0 ? grid4StripeShading : grid4WhiteShading;
       const stepParagraphs = [
         new Paragraph({
-          spacing: { after: 70 },
+          spacing: { after: 0, line: LINE_TABLE, lineRule: LineRuleType.AUTO },
           children: [
-            makeRun((p.judulTahapan || "-").toUpperCase(), {
+            makeRun(p.judulTahapan || "-", {
               bold: true,
               size: 22,
               color: COLOR_SLATE_900,
-              characterSpacing: 8,
             }),
           ],
         }),
@@ -1295,12 +2318,12 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           (l, lIdx) =>
             new Paragraph({
               alignment: AlignmentType.JUSTIFIED,
-              indent: { left: 260, hanging: 200 },
-              spacing: { after: lIdx === p.langkah.length - 1 ? 0 : 50 },
-              children: [
-                makeRun(`${lIdx + 1}. `, { size: 22, color: COLOR_SLATE_800 }),
-                makeRun(l, { size: 22, color: COLOR_SLATE_800 }),
-              ],
+              spacing: {
+                after: lIdx === p.langkah.length - 1 ? 0 : 30,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
+              children: [makeRun(l, { size: 22, color: COLOR_SLATE_800 })],
             }),
         ),
       ];
@@ -1308,67 +2331,143 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
       prosedurTableRows.push(
         new TableRow({
           cantSplit: true,
-          children: [
-            new TableCell({
-              width: { size: 1021, type: WidthType.DXA },
-              verticalAlign: VerticalAlignTable.TOP,
-              shading: rowShading,
-              margins: CELL_MARGIN_STANDARD,
-              borders: BORDER_GRID4_BODY,
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { after: 0 },
+          children: isNonKlinis
+            ? [
+                new TableCell({
+                  width: { size: 1020, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
                   children: [
-                    makeRun(p.noProses, {
-                      bold: true,
-                      size: 22,
-                      color: COLOR_SLATE_900,
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(p.noProses, {
+                          bold: true,
+                          size: 22,
+                          color: COLOR_SLATE_900,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 5306, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: stepParagraphs,
+                }),
+                new TableCell({
+                  width: { size: 1633, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(p.leadTime?.trim() || "-", {
+                          bold: true,
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 2247, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(p.pelaksana, {
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+              ]
+            : [
+                new TableCell({
+                  width: { size: 1225, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      alignment: AlignmentType.CENTER,
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(p.noProses, {
+                          bold: true,
+                          size: 22,
+                          color: COLOR_SLATE_900,
+                        }),
+                      ],
+                    }),
+                  ],
+                }),
+                new TableCell({
+                  width: { size: 6532, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: stepParagraphs,
+                }),
+                new TableCell({
+                  width: { size: 2449, type: WidthType.DXA },
+                  verticalAlign: VerticalAlignTable.TOP,
+                  shading: rowShading,
+                  margins: CELL_MARGIN_STANDARD,
+                  borders: BORDER_GRID4_BODY,
+                  children: [
+                    new Paragraph({
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
+                      children: [
+                        makeRun(p.pelaksana, {
+                          size: 22,
+                          color: COLOR_SLATE_800,
+                        }),
+                      ],
                     }),
                   ],
                 }),
               ],
-            }),
-            new TableCell({
-              width: { size: 5307, type: WidthType.DXA },
-              verticalAlign: VerticalAlignTable.TOP,
-              shading: rowShading,
-              margins: CELL_MARGIN_STANDARD,
-              borders: BORDER_GRID4_BODY,
-              children: stepParagraphs,
-            }),
-            new TableCell({
-              width: { size: 1429, type: WidthType.DXA },
-              verticalAlign: VerticalAlignTable.TOP,
-              shading: rowShading,
-              margins: CELL_MARGIN_STANDARD,
-              borders: BORDER_GRID4_BODY,
-              children: [
-                new Paragraph({
-                  alignment: AlignmentType.CENTER,
-                  spacing: { after: 0 },
-                  children: [
-                    makeRun(p.leadTime, { size: 22, color: COLOR_SLATE_800 }),
-                  ],
-                }),
-              ],
-            }),
-            new TableCell({
-              width: { size: 2449, type: WidthType.DXA },
-              verticalAlign: VerticalAlignTable.TOP,
-              shading: rowShading,
-              margins: CELL_MARGIN_STANDARD,
-              borders: BORDER_GRID4_BODY,
-              children: [
-                new Paragraph({
-                  spacing: { after: 0 },
-                  children: [
-                    makeRun(p.pelaksana, { size: 22, color: COLOR_SLATE_800 }),
-                  ],
-                }),
-              ],
-            }),
-          ],
         }),
       );
     });
@@ -1378,14 +2477,18 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
         cantSplit: true,
         children: [
           new TableCell({
-            columnSpan: 4,
+            columnSpan: isNonKlinis ? 4 : 3,
             shading: grid4StripeShading,
             margins: CELL_MARGIN_STANDARD,
             borders: BORDER_GRID4_BODY,
             children: [
               new Paragraph({
                 alignment: AlignmentType.CENTER,
-                spacing: { after: 0 },
+                spacing: {
+                  after: 0,
+                  line: LINE_TABLE,
+                  lineRule: LineRuleType.AUTO,
+                },
                 children: [
                   makeRun("Belum ada tahapan prosedur yang ditambahkan.", {
                     italics: true,
@@ -1403,17 +2506,21 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
 
   const prosedurTable = new Table({
     width: { size: 10206, type: WidthType.DXA },
-    columnWidths: [1021, 5307, 1429, 2449],
+    columnWidths: prosedurColumnWidths,
     layout: TableLayoutType.FIXED,
     borders: BORDER_GRID4_BODY,
     rows: prosedurTableRows,
   });
 
   // =========================================================================
-  // D.2 DIAGRAM ALUR PELAYANAN (FLOWCHART) IMAGE (matches SpoFlowchartDocumentEmbed)
+  // FLOWCHART PROSEDUR IMAGE (D.2 Non-Klinis / D.3 Klinis)
   // =========================================================================
   const flowchartParagraphs: Paragraph[] = [
-    makeSubHeading("D.2 DIAGRAM ALUR PELAYANAN (FLOWCHART):", 220, true),
+    makeSubHeading(
+      isNonKlinis ? "D.2 FLOWCHART PROSEDUR:" : "D.3 FLOWCHART PROSEDUR:",
+      180,
+      true,
+    ),
   ];
 
   const {
@@ -1425,10 +2532,16 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
   if (flowchartModel.nodes.length === 0) {
     flowchartParagraphs.push(
       new Paragraph({
-        spacing: { before: 40, after: 140 },
+        indent: { left: 900 },
+        spacing: {
+          before: 40,
+          after: 120,
+          line: LINE_LIST,
+          lineRule: LineRuleType.AUTO,
+        },
         children: [
           makeRun(
-            "[Diagram alur belum tersedia. Silakan lengkapi atau generate SPO terlebih dahulu.]",
+            `[Diagram alur belum tersedia. Silakan lengkapi tabel ${isNonKlinis ? "D.1" : "D.2"} atau generate SPO terlebih dahulu.]`,
             {
               italics: true,
               size: 22,
@@ -1444,7 +2557,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
       svgW,
       svgH,
       flowchartModel.nodes,
-      660,
+      630,
       820,
     );
     if (slicedImages.length > 0) {
@@ -1452,9 +2565,10 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
         flowchartParagraphs.push(
           new Paragraph({
             alignment: AlignmentType.CENTER,
+            indent: { left: 420 },
             spacing: {
               before: sIdx === 0 ? 40 : 80,
-              after: sIdx === slicedImages.length - 1 ? 140 : 80,
+              after: sIdx === slicedImages.length - 1 ? 120 : 80,
             },
             children: [
               new ImageRun({
@@ -1473,7 +2587,12 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
       flowchartModel.nodes.forEach((node, idx) => {
         flowchartParagraphs.push(
           new Paragraph({
-            spacing: { after: 50 },
+            indent: { left: 1180, hanging: 280 },
+            spacing: {
+              after: 50,
+              line: LINE_LIST,
+              lineRule: LineRuleType.AUTO,
+            },
             children: [
               makeRun(`${idx + 1}. ${node.label}`, {
                 size: 22,
@@ -1487,10 +2606,10 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
   }
 
   // =========================================================================
-  // E. TANGGUNG JAWAB UNIT TERKAIT
+  // E. TANGGUNG JAWAB UNIT TERKAIT (1., 2. at Level 2 -> a., b., c. at Level 3)
   // =========================================================================
   const unitParagraphs: Paragraph[] = [
-    makeSectionHeading("E. TANGGUNG JAWAB UNIT TERKAIT", 220),
+    makeSectionHeading("E. TANGGUNG JAWAB UNIT TERKAIT", 180),
   ];
 
   spo.tanggungJawabUnit.forEach((u, idx) => {
@@ -1498,9 +2617,16 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
       new Paragraph({
         keepNext: true,
         alignment: AlignmentType.JUSTIFIED,
-        spacing: { before: idx === 0 ? 40 : 120, after: 60 },
+        tabStops: [{ type: TabStopType.LEFT, position: 740 }],
+        indent: { left: 740, hanging: 320 },
+        spacing: {
+          before: idx === 0 ? 40 : 120,
+          after: 40,
+          line: LINE_LIST,
+          lineRule: LineRuleType.AUTO,
+        },
         children: [
-          makeRun(`${idx + 1}. ${u.unit}:`, {
+          makeRun(`${idx + 1}.\t${u.unit}`, {
             bold: true,
             size: 22,
             color: COLOR_SLATE_900,
@@ -1508,14 +2634,21 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
         ],
       }),
     );
-    u.tugas.forEach((t) => {
+    u.tugas.forEach((t, tIdx) => {
       unitParagraphs.push(
         new Paragraph({
           alignment: AlignmentType.JUSTIFIED,
-          indent: { left: 480, hanging: 220 },
-          spacing: { after: 50 },
+          indent: { left: 1000, hanging: 260 },
+          spacing: {
+            after: 30,
+            line: LINE_SUBLIST,
+            lineRule: LineRuleType.AUTO,
+          },
           children: [
-            makeRun("○ ", { size: 20, color: COLOR_SLATE_500 }),
+            makeRun(`${toAlphaMarker(tIdx)}. `, {
+              size: 22,
+              color: COLOR_SLATE_900,
+            }),
             makeRun(t, { size: 22, color: COLOR_SLATE_800 }),
           ],
         }),
@@ -1527,16 +2660,17 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
   // F. FORMULIR & DOKUMEN PENDUKUNG
   // =========================================================================
   const formParagraphs: Paragraph[] = [
-    makeSectionHeading("F. FORMULIR & DOKUMEN PENDUKUNG", 220),
-    makeSubHeading("F.1 Dokumen Terkait", 80),
+    makeSectionHeading("F. FORMULIR & DOKUMEN PENDUKUNG", 180),
+    makeSubHeading("F.1 Dokumen Terkait", 60),
   ];
 
   if (spo.formulirPendukung.dokumenTerkait.length > 0) {
     spo.formulirPendukung.dokumenTerkait.forEach((d, idx) => {
       formParagraphs.push(
         new Paragraph({
-          indent: { left: 320, hanging: 240 },
-          spacing: { after: 60 },
+          alignment: AlignmentType.JUSTIFIED,
+          indent: { left: 1180, hanging: 280 },
+          spacing: { after: 70, line: LINE_LIST, lineRule: LineRuleType.AUTO },
           children: [
             makeRun(`${idx + 1}. `, {
               bold: true,
@@ -1551,7 +2685,8 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
   } else {
     formParagraphs.push(
       new Paragraph({
-        spacing: { after: 60 },
+        indent: { left: 900 },
+        spacing: { after: 60, line: LINE_LIST, lineRule: LineRuleType.AUTO },
         children: [
           makeRun("Belum ada dokumen terkait yang ditambahkan.", {
             italics: true,
@@ -1563,12 +2698,12 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
     );
   }
 
-  formParagraphs.push(makeSubHeading("F.2 Riwayat Perubahan Dokumen", 160));
+  formParagraphs.push(makeSubHeading("F.2 Riwayat Dokumen", 140));
 
-  // F.2 Riwayat Perubahan Table (25% | 25% | 50% = [2552, 2552, 5102])
+  // F.2 Riwayat Dokumen Table (Full margin width 10206 = [2552, 2552, 5102])
   const riwayatHeaderShading = {
     type: ShadingType.CLEAR,
-    fill: BG_SLATE_50,
+    fill: COLOR_WHITE,
     color: "auto",
   };
   const riwayatRows: TableRow[] = [
@@ -1585,7 +2720,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
                 makeRun("Tanggal", {
                   bold: true,
@@ -1605,9 +2744,13 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
-                makeRun("Versi Dokumen", {
+                makeRun("Dokumen Versi", {
                   bold: true,
                   size: 22,
                   color: COLOR_SLATE_900,
@@ -1625,7 +2768,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           children: [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              spacing: { after: 0 },
+              spacing: {
+                after: 0,
+                line: LINE_TABLE,
+                lineRule: LineRuleType.AUTO,
+              },
               children: [
                 makeRun("Deskripsi Revisi", {
                   bold: true,
@@ -1652,7 +2799,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                   children: [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      spacing: { after: 0 },
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
                       children: [
                         makeRun(r.tanggal || "-", {
                           size: 22,
@@ -1670,7 +2821,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                   children: [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      spacing: { after: 0 },
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
                       children: [
                         makeRun(r.versi || "-", {
                           size: 22,
@@ -1688,7 +2843,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                   children: [
                     new Paragraph({
                       alignment: AlignmentType.JUSTIFIED,
-                      spacing: { after: 0 },
+                      spacing: {
+                        after: 0,
+                        line: LINE_TABLE,
+                        lineRule: LineRuleType.AUTO,
+                      },
                       children: [
                         makeRun(r.deskripsi || "-", {
                           size: 22,
@@ -1713,7 +2872,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    spacing: { after: 0 },
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
                     children: [
                       makeRun(spo.metadata.tanggalTerbit || "-", {
                         size: 22,
@@ -1731,7 +2894,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    spacing: { after: 0 },
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
                     children: [
                       makeRun(formatSpoVersionLabel(spo.metadata.noRevisi), {
                         size: 22,
@@ -1749,7 +2916,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.JUSTIFIED,
-                    spacing: { after: 0 },
+                    spacing: {
+                      after: 0,
+                      line: LINE_TABLE,
+                      lineRule: LineRuleType.AUTO,
+                    },
                     children: [
                       makeRun(
                         "Penyusunan perdana dokumen Standar Prosedur Operasional (SPO).",
@@ -1798,7 +2969,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   makeRun("DRAFTER", {
                     bold: true,
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_900,
                     characterSpacing: 15,
                   }),
@@ -1819,7 +2990,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   makeRun("CREATOR", {
                     bold: true,
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_900,
                     characterSpacing: 15,
                   }),
@@ -1840,7 +3011,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 children: [
                   makeRun("REVIEWER", {
                     bold: true,
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_900,
                     characterSpacing: 15,
                   }),
@@ -1868,11 +3039,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                     ? makeRun(spo.metadata.drafter.nama.trim(), {
                         bold: true,
                         underline: true,
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_900,
                       })
                     : makeRun("________________________", {
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_700,
                       }),
                 ],
@@ -1882,7 +3053,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 spacing: { after: 0, line: 240 },
                 children: [
                   makeRun(`(${spo.metadata.drafter.jabatan || "Drafter"})`, {
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_700,
                   }),
                 ],
@@ -1903,11 +3074,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                     ? makeRun(spo.metadata.creator.nama.trim(), {
                         bold: true,
                         underline: true,
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_900,
                       })
                     : makeRun("________________________", {
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_700,
                       }),
                 ],
@@ -1917,7 +3088,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 spacing: { after: 0, line: 240 },
                 children: [
                   makeRun(`(${spo.metadata.creator.jabatan || "Creator"})`, {
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_700,
                   }),
                 ],
@@ -1938,11 +3109,11 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                     ? makeRun(spo.metadata.reviewer.nama.trim(), {
                         bold: true,
                         underline: true,
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_900,
                       })
                     : makeRun("________________________", {
-                        size: 24,
+                        size: 22,
                         color: COLOR_SLATE_700,
                       }),
                 ],
@@ -1952,7 +3123,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
                 spacing: { after: 0, line: 240 },
                 children: [
                   makeRun(`(${spo.metadata.reviewer.jabatan || "Reviewer"})`, {
-                    size: 24,
+                    size: 22,
                     color: COLOR_SLATE_700,
                   }),
                 ],
@@ -2003,7 +3174,7 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
             color: COLOR_SLATE_800,
           },
           paragraph: {
-            spacing: { line: 312, lineRule: LineRuleType.AUTO },
+            spacing: { line: LINE_TABLE, lineRule: LineRuleType.AUTO },
           },
         },
         heading2: {
@@ -2020,9 +3191,9 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           },
           paragraph: {
             spacing: {
-              before: 240,
-              after: 110,
-              line: 280,
+              before: 200,
+              after: 60,
+              line: LINE_LIST,
               lineRule: LineRuleType.AUTO,
             },
           },
@@ -2051,11 +3222,17 @@ export async function exportToDocx(spo: SpoDocument): Promise<void> {
           default: continuationHeader,
         },
         children: [
+          ...kopControlParagraphs,
           headerTable,
           ...bodyParagraphs,
           riskTable,
-          makeSectionHeading("D. PROSEDUR PELAKSANAAN", 240),
-          makeSubHeading("D.1 Uraian Alur Prosedur Operasional", 60),
+          ...persiapanDocChildren,
+          makeSubHeading(
+            isNonKlinis
+              ? "D.1 Uraian Alur Prosedur Operasional"
+              : "D.2 Uraian Alur Prosedur Pelaksanaan",
+            isNonKlinis ? 80 : 140,
+          ),
           prosedurTable,
           ...flowchartParagraphs,
           ...unitParagraphs,

@@ -98,10 +98,11 @@ export default function App() {
     const validTabs: EditorTab[] = [
       "metadata",
       "pengertian",
-      "tujuan_kebijakan",
-      "risiko",
+      "tujuan",
+      "kebijakan",
       "prosedur",
-      "unit_dokumen",
+      "unit",
+      "dokumen",
     ];
     if (validTabs.includes(sectionTab as EditorTab)) {
       setEditorTab(sectionTab as EditorTab);
