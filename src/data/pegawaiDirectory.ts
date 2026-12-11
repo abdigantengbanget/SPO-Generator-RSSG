@@ -10,7 +10,7 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
   // Direksi & Kepala RS
   {
     id: "dir-1",
-    nama: "dr. Tawang Arief Nugroho, MM",
+    nama: "dr. Tawang Arief Nugroho, M.M",
     jabatan: "Direktur Utama PT Cipta Nirmala",
   },
   {
@@ -19,12 +19,12 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
     jabatan: "Direktur PT Cipta Nirmala",
   },
   {
-    id: "dir-2",
+    id: "dir-3",
     nama: "dr. A. Asriningtyas, M.Kes",
     jabatan: "Direktur PT Cipta Nirmala Husada",
   },
   {
-    id: "dir-3",
+    id: "dir-4",
     nama: "dr. Tolib Bahasuan",
     jabatan: "Kepala RS Semen Gresik",
   },
@@ -129,8 +129,8 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
   },
   {
     id: "stf-5",
-    nama: "Bambang Trisno W., S.Si.,Apt",
-    jabatan: "Asman SMI",
+    nama: "dr. Moh. Sholakhuddin, M.K.K.K",
+    jabatan: "Ka. Unit Bisnis Tuban & Jawa Tengah",
   },
   {
     id: "stf-6",
