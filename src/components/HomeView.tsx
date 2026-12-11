@@ -5,7 +5,7 @@ interface HomeViewProps {
   onOpenGenerateModal: () => void;
 }
 
-const HOSPITAL_PHOTO_PATH = "/assets/aistudio/image.png";
+const HOSPITAL_PHOTO_PATH = "/assets/aistudio/image1.png";
 
 export const HomeView: React.FC<HomeViewProps> = ({ onOpenGenerateModal }) => {
   const [photoError, setPhotoError] = useState(false);
