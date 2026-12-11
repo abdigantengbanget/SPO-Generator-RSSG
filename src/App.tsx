@@ -1,7 +1,8 @@
 import React, { useState } from "react";
 import { SpoDocument } from "./types/spo";
 import { BLANK_SPO_TEMPLATE } from "./data/defaultSpo";
-import { HeaderNav } from "./components/HeaderNav";
+import { HeaderNav, AppViewMode } from "./components/HeaderNav";
+import { HomeView } from "./components/HomeView";
 import { SpoDocumentView } from "./components/SpoDocumentView";
 import { SpoEditor, EditorTab } from "./components/SpoEditor";
 import { FlowchartView } from "./components/FlowchartView";
@@ -11,9 +12,7 @@ import { CheckCircle2, AlertCircle } from "lucide-react";
 
 export default function App() {
   const [spo, setSpo] = useState<SpoDocument>(BLANK_SPO_TEMPLATE);
-  const [viewMode, setViewMode] = useState<"preview" | "edit" | "flowchart">(
-    "preview",
-  );
+  const [viewMode, setViewMode] = useState<AppViewMode>("home");
   const [editorTab, setEditorTab] = useState<EditorTab>("metadata");
   const [docVersion, setDocVersion] = useState<number>(1);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -113,7 +112,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white">
+    <div
+      className={`${
+        viewMode === "home" ? "h-dvh overflow-hidden" : "min-h-screen"
+      } bg-slate-100 flex flex-col selection:bg-emerald-500 selection:text-white`}
+    >
       {/* Toast Notification */}
       {toast && (
         <div className="no-print fixed bottom-5 right-5 z-50 animate-in fade-in slide-in-from-bottom-3 duration-200">
@@ -134,46 +137,52 @@ export default function App() {
         </div>
       )}
 
-      {/* Header Navigation */}
-      <HeaderNav
-        spo={spo}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
-        onExportWord={handleExportWord}
-        isGenerating={isGenerating}
-      />
-
-      {/* Main Content Area */}
-      <main className="flex-1 overflow-x-hidden">
-        {viewMode === "preview" && (
-          <SpoDocumentView
-            key={`preview-${docVersion}`}
+      {viewMode === "home" ? (
+        <HomeView onOpenGenerateModal={() => setIsGenerateModalOpen(true)} />
+      ) : (
+        <>
+          {/* Header Navigation */}
+          <HeaderNav
             spo={spo}
-            onEditSection={handleEditSectionJump}
+            viewMode={viewMode}
+            setViewMode={setViewMode}
             onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
-            onSwitchToFlowchart={() => setViewMode("flowchart")}
+            onExportWord={handleExportWord}
+            isGenerating={isGenerating}
           />
-        )}
 
-        {viewMode === "edit" && (
-          <SpoEditor
-            key={`edit-${docVersion}`}
-            spo={spo}
-            onChange={(updated) => setSpo(updated)}
-            activeTab={editorTab}
-            onTabChange={setEditorTab}
-          />
-        )}
+          {/* Main Content Area */}
+          <main className="flex-1 overflow-x-hidden">
+            {viewMode === "preview" && (
+              <SpoDocumentView
+                key={`preview-${docVersion}`}
+                spo={spo}
+                onEditSection={handleEditSectionJump}
+                onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+                onSwitchToFlowchart={() => setViewMode("flowchart")}
+              />
+            )}
 
-        {viewMode === "flowchart" && (
-          <FlowchartView
-            key={`flowchart-${docVersion}`}
-            spo={spo}
-            onChange={(updated) => setSpo(updated)}
-          />
-        )}
-      </main>
+            {viewMode === "edit" && (
+              <SpoEditor
+                key={`edit-${docVersion}`}
+                spo={spo}
+                onChange={(updated) => setSpo(updated)}
+                activeTab={editorTab}
+                onTabChange={setEditorTab}
+              />
+            )}
+
+            {viewMode === "flowchart" && (
+              <FlowchartView
+                key={`flowchart-${docVersion}`}
+                spo={spo}
+                onChange={(updated) => setSpo(updated)}
+              />
+            )}
+          </main>
+        </>
+      )}
 
       {/* AI Generator Modal */}
       <GenerateModal
