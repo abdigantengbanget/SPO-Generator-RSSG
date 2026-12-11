@@ -798,7 +798,8 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                     Format Dokumen SPO (Klinis / Non-Klinis)
                   </div>
                   <div className="text-[11px] text-slate-500">
-                    Menyesuaikan otomatis
+                    Menyesuaikan otomatis struktur A–D, tabel prosedur (Lead
+                    Time), flowchart, dan ekspor Word
                   </div>
                 </div>
               </div>
@@ -854,13 +855,15 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
                     </div>
                     <div className="text-xs min-w-0">
                       <div className="font-bold text-emerald-950 flex flex-wrap items-center gap-1.5">
-                        <span>Institusi: {activeBranding.label}</span>
+                        <span>Logo Kop Aktif: {activeBranding.label}</span>
                         <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-600 text-white font-semibold">
                           Otomatis
                         </span>
                       </div>
                       <div className="text-emerald-800 text-[11px] mt-0.5">
-                        Logo otomatis mengikuti institusi yang di pilih
+                        Logo Kop pada Preview Dokumen, Diagram Alur, dan Ekspor
+                        Word (.docx) otomatis mengikuti pilihan institusi di
+                        bawah.
                       </div>
                     </div>
                   </div>
@@ -907,7 +910,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Judul SPO
+                  Judul SPO (Huruf Besar / Standar Resmi)
                 </label>
                 <textarea
                   value={spo.judulSpo}
@@ -1005,21 +1008,6 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Kode Kontrol Formulir Kop (Opsional)
-                </label>
-                <input
-                  type="text"
-                  value={spo.metadata.kodeFormulir || ""}
-                  onChange={(e) =>
-                    updateMetadata("kodeFormulir", e.target.value)
-                  }
-                  placeholder="Contoh: QAR/101800/054"
-                  className="w-full text-xs font-mono rounded-lg border-slate-300 shadow-xs focus:border-emerald-500 focus:ring-emerald-500 p-2.5 border bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Revisi Formulir Kop (Opsional)
                 </label>
                 <input
@@ -1095,7 +1083,7 @@ export const SpoEditor: React.FC<SpoEditorProps> = ({
           <div className="bg-white rounded-xl shadow-xs border border-slate-200 p-6">
             <div className="pb-4 border-b border-slate-200 mb-5">
               <h3 className="text-base font-bold text-slate-900">
-                Lembar Pengesahan Dokumen{" "}
+                Lembar Pengesahan Dokumen (Drafter, Creator, Reviewer){" "}
                 <span className="text-rose-500">*</span>
               </h3>
               <p className="text-xs text-slate-500">

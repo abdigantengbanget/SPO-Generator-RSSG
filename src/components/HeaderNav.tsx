@@ -1,5 +1,5 @@
 import React from "react";
-import { Download, Edit3, GitBranch, Eye, Home } from "lucide-react";
+import { Download, Edit3, GitBranch, Eye } from "lucide-react";
 import { SpoDocument } from "../types/spo";
 
 export type AppViewMode = "home" | "preview" | "edit" | "flowchart";
@@ -23,17 +23,9 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
   return (
     <header className="no-print sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-3">
+        <div className="flex items-center justify-end md:justify-between h-16 gap-3">
           {/* Navigation View Modes */}
           <div className="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
-            <button
-              type="button"
-              onClick={() => setViewMode("home")}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer text-slate-600 hover:text-slate-900 whitespace-nowrap shrink-0"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span>Beranda</span>
-            </button>
             <button
               type="button"
               onClick={() => setViewMode("preview")}
@@ -71,15 +63,6 @@ export const HeaderNav: React.FC<HeaderNavProps> = ({
               <span>Diagram Alur</span>
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setViewMode("home")}
-            className="md:hidden flex items-center space-x-1.5 text-xs font-semibold text-slate-700 hover:text-emerald-700 cursor-pointer whitespace-nowrap shrink-0"
-          >
-            <Home className="w-4 h-4" />
-            <span>Beranda</span>
-          </button>
 
           {/* Action Buttons */}
           <div className="flex items-center space-x-2 shrink-0">
