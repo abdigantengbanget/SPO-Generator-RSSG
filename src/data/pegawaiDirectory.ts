@@ -19,6 +19,11 @@ export const PEGAWAI_DIRECTORY: PegawaiDirectoryEntry[] = [
     jabatan: "Direktur PT Cipta Nirmala",
   },
   {
+    id: "dir-2",
+    nama: "dr. A. Asriningtyas, M.Kes",
+    jabatan: "Direktur PT Cipta Nirmala Husada",
+  },
+  {
     id: "dir-3",
     nama: "dr. Tolib Bahasuan",
     jabatan: "Kepala RS Semen Gresik",
